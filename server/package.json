@@ -1,0 +1,29 @@
+{
+  "name": "taskearn-backend",
+  "version": "0.1.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "check": "node --check server.js",
+    "check:win": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"node --check server.js; Get-ChildItem routes/*.js,models/*.js,middleware/*.js,utils/*.js -ErrorAction SilentlyContinue | ForEach-Object { node --check $_.FullName }\"",
+    "rebuild:user-stats": "node scripts/rebuild-user-stats.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.0.3",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.0",
+    "mongoose": "^7.3.1",
+    "multer": "^2.1.1",
+    "nodemailer": "^8.0.10"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
