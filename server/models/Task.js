@@ -10,6 +10,7 @@ const TaskSchema = new Schema({
   reward: { type: Number, default: 0, min: 0 },
   desc: String,
   instructions: [{
+    title: String,
     text: String,
     linkUrl: String,
     linkLabel: String,

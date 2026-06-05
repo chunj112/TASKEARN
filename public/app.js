@@ -1598,12 +1598,13 @@ function updateAdminTaskIconPreview() {
 }
 
 function normalizeInstructionStep(step) {
-  if (typeof step === 'string') return { text: step, links: [], images: [], samples: [] };
+  if (typeof step === 'string') return { title: '', text: step, links: [], images: [], samples: [] };
   const links = Array.isArray(step?.links) ? step.links : [];
   const images = Array.isArray(step?.images) ? step.images : [];
   const samples = Array.isArray(step?.samples) ? step.samples : [];
 
   const normalized = {
+    title: String(step?.title || step?.stepTitle || step?.heading || '').trim(),
     text: String(step?.text || '').trim(),
     linkUrl: String(step?.linkUrl || step?.url || '').trim(),
     linkLabel: String(step?.linkLabel || '').trim(),
@@ -1669,29 +1670,36 @@ function adminInstructionRowHtml(step = {}, index = 0) {
   return `
     <div class="admin-instruction-row" data-instruction-row>
       <div class="admin-instruction-row-head">
-        <strong>Bước <span data-step-index>${index + 1}</span></strong>
-        <button type="button" class="btn-danger btn-mini" onclick="removeAdminInstructionStep(this)">Xóa bước</button>
+        <strong>B&#432;&#7899;c <span data-step-index>${index + 1}</span></strong>
+        <button type="button" class="btn-danger btn-mini" onclick="removeAdminInstructionStep(this)">X&#243;a b&#432;&#7899;c</button>
       </div>
       <div class="form-group compact">
-        <label>Nội dung hướng dẫn *</label>
-        <textarea class="adminInstructionText" placeholder="Ví dụ: Mở link giới thiệu và đăng ký tài khoản...">${escapeHtml(step.text || '')}</textarea>
+        <label>Ti&#234;u &#273;&#7873; b&#432;&#7899;c</label>
+        <input class="adminInstructionTitle" value="${escapeHtml(step.title || '')}" placeholder="V&#237; d&#7909;: Truy c&#7853;p link v&#224; &#273;&#259;ng k&#253;">
+      </div>
+      <div class="form-group compact">
+        <label>Chi ti&#7871;t b&#432;&#7899;c *</label>
+        <textarea class="adminInstructionText" placeholder="V&#237; d&#7909;: M&#7903; link gi&#7899;i thi&#7879;u v&#224; &#273;&#259;ng k&#253; t&#224;i kho&#7843;n...">${escapeHtml(step.text || '')}</textarea>
       </div>
 
       <div class="admin-nested-section">
-        <div class="admin-nested-head"><strong>Link thao tác</strong><button type="button" class="btn-secondary btn-mini" onclick="addAdminInstructionLink(this)">+ Thêm link</button></div>
+        <div class="admin-nested-head"><strong>Link thao t&#225;c</strong><button type="button" class="btn-secondary btn-mini" onclick="addAdminInstructionLink(this)">+ Th&#234;m link</button></div>
         <div class="admin-link-list" data-link-list>${links.map(adminLinkRowHtml).join('')}</div>
       </div>
 
       <div class="admin-nested-section">
-        <div class="admin-nested-head"><strong>Ảnh minh họa</strong><button type="button" class="btn-secondary btn-mini" onclick="addAdminInstructionImage(this)">+ Thêm ảnh</button></div>
+        <div class="admin-nested-head"><strong>&#7842;nh minh h&#7885;a</strong><button type="button" class="btn-secondary btn-mini" onclick="addAdminInstructionImage(this)">+ Th&#234;m &#7843;nh</button></div>
         <input type="file" accept="image/png,image/jpeg,image/webp" multiple class="adminInstructionImageUpload" onchange="handleAdminStepImageUpload(this)">
-        <small class="admin-help-text">Có thể chọn nhiều ảnh từ máy. Ảnh sẽ được nén và lưu vào nhiệm vụ.</small>
+        <small class="admin-help-text">C&#243; th&#7875; ch&#7885;n nhi&#7873;u &#7843;nh t&#7915; m&#225;y. &#7842;nh s&#7869; &#273;&#432;&#7907;c n&#233;n v&#224; l&#432;u v&#224;o nhi&#7879;m v&#7909;.</small>
         <div class="admin-image-list" data-image-list>${images.map(adminImageRowHtml).join('')}</div>
       </div>
 
       <div class="admin-nested-section">
-        <div class="admin-nested-head"><strong>Đoạn văn mẫu cho user copy</strong><button type="button" class="btn-secondary btn-mini" onclick="addAdminInstructionSample(this)">+ Thêm đoạn mẫu</button></div>
+        <div class="admin-nested-head"><strong>&#272;o&#7841;n v&#259;n m&#7851;u cho user copy</strong><button type="button" class="btn-secondary btn-mini" onclick="addAdminInstructionSample(this)">+ Th&#234;m &#273;o&#7841;n m&#7851;u</button></div>
         <div class="admin-sample-list" data-sample-list>${samples.map(adminSampleRowHtml).join('')}</div>
+      </div>
+      <div class="admin-instruction-row-foot">
+        <button type="button" class="btn-secondary btn-mini" onclick="addAdminInstructionStep(this)">+ Th&#234;m b&#432;&#7899;c</button>
       </div>
     </div>`;
 }
@@ -1701,13 +1709,20 @@ function refreshAdminInstructionIndexes() {
     if (el) el.textContent = String(index + 1);
   });
 }
-function addAdminInstructionStep() {
+function addAdminInstructionStep(button) {
   const list = document.getElementById('adminInstructionRows');
   if (!list) return;
-  list.insertAdjacentHTML('beforeend', adminInstructionRowHtml({}, list.querySelectorAll('[data-instruction-row]').length));
+  const currentRow = button?.closest?.('[data-instruction-row]');
+  const html = adminInstructionRowHtml({}, list.querySelectorAll('[data-instruction-row]').length);
+  if (currentRow) {
+    currentRow.insertAdjacentHTML('afterend', html);
+  } else {
+    list.insertAdjacentHTML('beforeend', html);
+  }
   refreshAdminInstructionIndexes();
-  const last = list.querySelector('[data-instruction-row]:last-child textarea');
-  if (last) last.focus();
+  const inserted = currentRow ? currentRow.nextElementSibling : list.querySelector('[data-instruction-row]:last-child');
+  const firstInput = inserted?.querySelector('.adminInstructionTitle, textarea, input');
+  if (firstInput) firstInput.focus();
 }
 function removeAdminInstructionStep(button) {
   const list = document.getElementById('adminInstructionRows');
@@ -1775,6 +1790,7 @@ async function handleAdminStepImageUpload(input) {
 }
 function collectAdminInstructions() {
   return Array.from(document.querySelectorAll('[data-instruction-row]')).map(row => {
+    const title = row.querySelector('.adminInstructionTitle')?.value.trim() || '';
     const text = row.querySelector('.adminInstructionText')?.value.trim() || '';
     const links = Array.from(row.querySelectorAll('[data-link-row]')).map(linkRow => ({
       label: linkRow.querySelector('.adminInstructionLinkLabel')?.value.trim() || '',
@@ -1789,6 +1805,7 @@ function collectAdminInstructions() {
       text: sampleRow.querySelector('.adminInstructionSampleText')?.value.trim() || ''
     })).filter(item => item.title || item.text);
     return {
+      title,
       text,
       linkUrl: links[0]?.url || '',
       linkLabel: links[0]?.label || '',
@@ -1798,7 +1815,7 @@ function collectAdminInstructions() {
       images,
       samples
     };
-  }).filter(step => step.text || step.links.length || step.images.length || step.samples.length);
+  }).filter(step => step.title || step.text || step.links.length || step.images.length || step.samples.length);
 }
 function isSafeExternalUrl(url) {
   if (!url) return false;
@@ -1888,7 +1905,6 @@ function adminOpenModal(opts) {
             <label>Các bước hướng dẫn</label>
             <small>Mỗi bước có thể thêm nhiều link, nhiều ảnh minh họa tải từ máy và nhiều đoạn văn mẫu có nút copy cho user.</small>
           </div>
-          <button type="button" class="btn-secondary btn-mini" onclick="addAdminInstructionStep()">+ Thêm bước</button>
         </div>
         <div id="adminInstructionRows" class="admin-instruction-rows">${instructionRows}</div>
       </div>
@@ -2168,6 +2184,7 @@ function openTaskModal(taskId) {
       <div class="instruction-step">
         <div class="step-num">${i+1}</div>
         <div class="step-content">
+          ${s.title ? `<div class="step-title">${escapeHtml(s.title)}</div>` : ''}
           <div class="step-text">${escapeHtml(s.text || 'Làm theo hướng dẫn của bước này.')}</div>
           ${linkHtml}
           ${imageHtml}

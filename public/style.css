@@ -3516,10 +3516,24 @@ body:has(.modal-overlay.show) {
   justify-content: space-between;
   margin-bottom: 10px;
 }
+.admin-instruction-row-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148,163,184,.10);
+}
 .admin-instruction-row-head strong,
 .admin-nested-head strong {
   color: #fff;
   font-weight: 900;
+}
+.step-title {
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.35;
+  margin-bottom: 6px;
 }
 .admin-nested-section {
   margin-top: 14px;
@@ -3596,8 +3610,8 @@ body:has(.modal-overlay.show) {
 }
 .instruction-image-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 10px;
+  grid-template-columns: 1fr;
+  gap: 12px;
 }
 .instruction-image-wrap {
   border-radius: 18px;
@@ -3606,10 +3620,14 @@ body:has(.modal-overlay.show) {
   background: rgba(4,8,18,.42);
 }
 .instruction-image-wrap img {
-  width: 100%;
-  max-height: 230px;
-  object-fit: cover;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(70vh, 720px);
+  object-fit: contain;
+  margin: 0 auto;
   display: block;
+  background: #090e17;
 }
 .instruction-sample-card {
   margin-top: 10px;
