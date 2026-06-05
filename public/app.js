@@ -1908,7 +1908,7 @@ function adminOpenModal(opts) {
         </div>
         <div id="adminInstructionRows" class="admin-instruction-rows">${instructionRows}</div>
       </div>
-      <div class="form-group"><label>Ghi chú (note)</label><input id="adminTaskNote" value="${escapeHtml(task.note||'')}"></div>
+      <div class="form-group"><label>Ghi ch&#250; (note)</label><textarea id="adminTaskNote">${escapeHtml(task.note||'')}</textarea></div>
     `;
     setTimeout(updateAdminTaskIconPreview, 0);
   } else if (opts.type === 'user') {

@@ -1154,7 +1154,14 @@ img { max-width: 100%; }
   flex-shrink: 0;
   margin-top: 1px;
 }
-.step-text { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+.step-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 .step-text strong { color: var(--text-primary); }
 
 .instruction-note {
@@ -1167,6 +1174,9 @@ img { max-width: 100%; }
   line-height: 1.6;
   margin-bottom: 20px;
   display: flex; gap: 8px; align-items: flex-start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Proof form */
@@ -3104,6 +3114,10 @@ body::before {
   font-size: 13px;
   text-decoration: none;
   box-shadow: 0 10px 24px rgba(37, 99, 235, .22);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .instruction-link-btn::before {
   content: '↗';
@@ -3534,6 +3548,8 @@ body:has(.modal-overlay.show) {
   font-weight: 900;
   line-height: 1.35;
   margin-bottom: 6px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .admin-nested-section {
   margin-top: 14px;
@@ -3635,6 +3651,9 @@ body:has(.modal-overlay.show) {
   border-radius: 16px;
   border: 1px solid rgba(74, 222, 128, .16);
   background: linear-gradient(180deg, rgba(16,185,129,.08), rgba(15,23,42,.44));
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 .instruction-sample-head {
   display: flex;
@@ -3642,6 +3661,12 @@ body:has(.modal-overlay.show) {
   gap: 12px;
   align-items: center;
   margin-bottom: 8px;
+  min-width: 0;
+}
+.instruction-sample-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .instruction-copy-btn {
   border: 0;
@@ -3654,9 +3679,18 @@ body:has(.modal-overlay.show) {
 }
 .instruction-sample-text {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
   color: #d7deea;
   line-height: 1.55;
   font-size: 14px;
+}
+.task-desc,
+.admin-task-desc {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 @media (max-width: 720px) {
   .dashboard-topbar { padding-left: 76px !important; margin: -18px -18px 18px !important; }
@@ -3665,6 +3699,9 @@ body:has(.modal-overlay.show) {
   .admin-mini-row.image-row { grid-template-columns: 1fr; }
   .admin-step-image-box { width: 100%; height: 140px; }
   #adminModal .modal-body { padding: 16px !important; }
+  .instruction-sample-card { padding: 12px; }
+  .instruction-sample-head { align-items: flex-start; }
+  .instruction-copy-btn { flex: 0 0 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, .hero-rocket, .hero-banner::before { animation: none !important; transition: none !important; }
