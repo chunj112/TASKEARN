@@ -103,9 +103,10 @@ async function loadSystemConfig() {
 
 async function loadTasksFromApi() {
   try {
-    const tasks = await apiRequest('/api/tasks', { method: 'GET', headers: {} });
+    const path = isAdminUser() ? '/api/tasks/admin/all' : '/api/tasks';
+    const tasks = await apiRequest(path, { method: 'GET', headers: {} });
     if (Array.isArray(tasks)) {
-      TASK_LIST = tasks.filter(t => t && t.isActive !== false);
+      TASK_LIST = isAdminUser() ? tasks.filter(Boolean) : tasks.filter(t => t && t.isActive !== false);
       normalizeTaskFlags();
       return true;
     }
@@ -162,8 +163,8 @@ function clearSessionState() {
 async function bootstrapConnectedSession() {
   if (!getAuthToken()) return false;
   await loadSystemConfig();
-  await loadTasksFromApi();
   await loadUserSnapshotFromApi();
+  await loadTasksFromApi();
   return true;
 }
 
@@ -738,11 +739,11 @@ let adminSubmissionImageMap = {};
 
 function renderAdminTaskGroup(title, tasks, type) {
   const rows = tasks.map(task => `
-    <div class="admin-task-row">
+    <div class="admin-task-row ${task.isActive === false ? 'is-paused' : ''}">
       <div class="admin-task-main">
         <div class="admin-task-icon ${escapeHtml(task.iconClass || 'custom')}">${escapeHtml(task.icon || '📋')}</div>
         <div>
-          <div class="admin-task-title">${escapeHtml(task.name)} <span class="admin-task-id">${escapeHtml(task.id)}</span></div>
+          <div class="admin-task-title">${escapeHtml(task.name)} <span class="admin-task-id">${escapeHtml(task.id)}</span> <span class="admin-task-state ${task.isActive === false ? 'paused' : 'active'}">${task.isActive === false ? 'Tạm dừng' : 'Đang chạy'}</span></div>
           <div class="admin-task-desc">${escapeHtml(task.desc || '')}</div>
           <div class="admin-task-meta">${type === 'basic' ? 'Cơ bản: mỗi user chỉ được duyệt 1 lần theo nhóm' : 'Nâng cao: có thể đặt giới hạn riêng'} · Nhóm: ${escapeHtml(getBasicCategoryLabel(task.category))}</div>
         </div>
@@ -750,7 +751,7 @@ function renderAdminTaskGroup(title, tasks, type) {
       <div class="admin-task-actions">
         <div class="admin-task-reward">${formatMoney(Number(task.reward || 0))}</div>
         <button class="btn-secondary" onclick="adminEditTask('${escapeHtml(task.id)}')">Sửa</button>
-        <button class="btn-danger" onclick="adminDeleteTask('${escapeHtml(task.id)}')">Xóa</button>
+        <button class="${task.isActive === false ? 'btn-secondary' : 'btn-danger'}" onclick="adminSetTaskActive('${escapeHtml(task.id)}', ${task.isActive === false ? 'true' : 'false'})">${task.isActive === false ? 'Tiếp tục' : 'Tạm dừng'}</button>
       </div>
     </div>
   `).join('');
@@ -899,8 +900,10 @@ function showAdminTab(tab) {
   }
 
   if (tab === 'tasks') {
-    const basicTasks = TASK_LIST.filter(isBasicTask);
-    const advancedTasks = TASK_LIST.filter(t => !isBasicTask(t));
+    const activeTasks = TASK_LIST.filter(t => t && t.isActive !== false);
+    const pausedTasks = TASK_LIST.filter(t => t && t.isActive === false);
+    const basicTasks = activeTasks.filter(isBasicTask);
+    const advancedTasks = activeTasks.filter(t => !isBasicTask(t));
     cont.innerHTML = `
       <div class="admin-toolbar">
         <div><h3>Quản lý nhiệm vụ</h3><p style="color:var(--text-muted);font-size:13px">Chia rõ nhiệm vụ cơ bản và nâng cao để hạn chế sai sót khi vận hành.</p></div>
@@ -908,6 +911,7 @@ function showAdminTab(tab) {
       </div>
       ${renderAdminTaskGroup('Nhiệm vụ cơ bản', basicTasks, 'basic')}
       ${renderAdminTaskGroup('Nhiệm vụ nâng cao', advancedTasks, 'advanced')}
+      ${renderAdminTaskGroup('Nhiệm vụ tạm dừng', pausedTasks, 'paused')}
     `;
     return;
   }
@@ -1580,8 +1584,16 @@ function adminEditTask(id) {
   adminOpenModal({ type: 'task', mode: 'edit', id });
 }
 function adminDeleteTask(id) {
-  if (!confirm('Xóa nhiệm vụ này?')) return;
-  apiRequest(`/api/tasks/${encodeURIComponent(id)}`, { method: 'DELETE', headers: {} })
+  return adminSetTaskActive(id, false);
+}
+function adminSetTaskActive(id, isActive) {
+  const action = isActive ? 'mở lại' : 'tạm dừng';
+  if (!confirm(`Bạn muốn ${action} nhiệm vụ này?`)) return;
+  apiRequest(`/api/tasks/${encodeURIComponent(id)}/active`, {
+    method: 'PATCH',
+    headers: {},
+    body: JSON.stringify({ isActive })
+  })
     .then(() => loadTasksFromApi().then(() => { showAdminTab('tasks'); renderTaskCards(); }))
     .catch(error => alert(getFriendlyErrorMessage(error)));
 }
@@ -1922,7 +1934,8 @@ function adminOpenModal(opts) {
             <div class="form-group"><label>Tên đăng nhập</label><input id="adminUserUsername" value="${escapeHtml(user.username)}" ${opts.mode==='edit'?'readonly':''}></div>
             <div class="form-group"><label>Họ và tên</label><input id="adminUserName" value="${escapeHtml(user.name || '')}"></div>
             <div class="form-group"><label>Số điện thoại</label><input id="adminUserPhone" value="${escapeHtml(user.phone || '')}"></div>
-            <div class="form-group"><label>Mật khẩu mới (bỏ trống nếu không đổi)</label><input id="adminUserPassword" type="password" value="" autocomplete="new-password"></div>
+            <div class="form-group"><label>Mật khẩu hiện tại</label><input value="Không thể hiển thị vì mật khẩu đã được mã hóa" readonly><small style="color:var(--text-muted)">Hệ thống chỉ lưu hash bảo mật, không lưu mật khẩu gốc của user.</small></div>
+            <div class="form-group"><label>Mật khẩu mới (bỏ trống nếu không đổi)</label><input id="adminUserPassword" type="text" value="" autocomplete="new-password" placeholder="Nhập mật khẩu mới nếu cần reset"></div>
             <div class="form-group"><label>Đã khóa?</label><select id="adminUserBanned"><option value="0">Không</option><option value="1">Có</option></select></div>
           `;
           if (u && u.banned) document.getElementById('adminModalBody').querySelector('#adminUserBanned').value = '1';
@@ -1984,7 +1997,8 @@ function adminSaveModal() {
     const username = document.getElementById('adminUserUsername').value.trim();
     const name = document.getElementById('adminUserName').value.trim();
     const phone = document.getElementById('adminUserPhone').value.trim();
-    const password = document.getElementById('adminUserPassword').value || '123456';
+    const passwordInput = document.getElementById('adminUserPassword').value.trim();
+    const password = adminModalState.mode === 'create' ? (passwordInput || '123456') : passwordInput;
     const banned = document.getElementById('adminUserBanned').value === '1';
     if (!username || !name) return alert('Vui lòng điền tên đăng nhập và họ tên');
     if (adminModalState.mode === 'create') {

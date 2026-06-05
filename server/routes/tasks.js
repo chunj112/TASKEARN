@@ -88,6 +88,16 @@ router.get('/', async (req,res)=>{
   }
 });
 
+router.get('/admin/all', auth, adminOnly, async (req, res) => {
+  try {
+    const tasks = await Task.find({}).sort({ isActive: -1, sortOrder: 1, createdAt: 1 });
+    res.json(tasks);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'KhÃ´ng thá»ƒ táº£i danh sÃ¡ch nhiá»‡m vá»¥.' });
+  }
+});
+
 // admin create
 router.post('/', auth, adminOnly, async (req,res)=>{
   try{
@@ -105,6 +115,23 @@ router.put('/:id', auth, adminOnly, async (req,res)=>{
     if (!updated) return res.status(404).json({ error: 'Not found' });
     res.json(updated);
   }catch(err){ console.error(err); res.status(500).json({ error: 'Server error' }); }
+});
+
+router.patch('/:id/active', auth, adminOnly, async (req, res) => {
+  try {
+    const id = req.params.id;
+    const isActive = Boolean(req.body && req.body.isActive);
+    const task = await Task.findOneAndUpdate({ id }, { $set: { isActive } }, { new: true });
+    if (!task) return res.status(404).json({ error: 'Not found' });
+    res.json({
+      ok: true,
+      task,
+      message: isActive ? 'Nhiá»‡m vá»¥ Ä‘Ã£ Ä‘Æ°á»£c má»Ÿ láº¡i.' : 'Nhiá»‡m vá»¥ Ä‘Ã£ Ä‘Æ°á»£c táº¡m dá»«ng.'
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 router.delete('/:id', auth, adminOnly, async (req,res)=>{
