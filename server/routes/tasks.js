@@ -57,6 +57,8 @@ function normalizeInstructions(instructions) {
     return {
       title: safeString(step && (step.title || step.stepTitle || step.heading)),
       text: safeString(step && step.text),
+      tagTitle: safeString(step && (step.tagTitle || step.tagLabel || step.badgeTitle)),
+      tagText: safeString(step && (step.tagText || step.tag || step.badgeText || step.importantText)),
       linkUrl: links[0] ? links[0].url : '',
       linkLabel: links[0] ? links[0].label : '',
       imageUrl: images[0] ? images[0].url : '',
@@ -65,7 +67,7 @@ function normalizeInstructions(instructions) {
       images,
       samples
     };
-  }).filter(step => step.title || step.text || step.links.length || step.images.length || step.samples.length);
+  }).filter(step => step.title || step.text || step.tagTitle || step.tagText || step.links.length || step.images.length || step.samples.length);
 }
 function normalizeTaskPayload(input) {
   const data = Object.assign({}, input || {});

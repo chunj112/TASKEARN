@@ -3144,6 +3144,11 @@ body::before {
 .form-group.compact textarea {
   min-height: 76px;
 }
+.admin-step-tag-fields {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: 10px;
+}
 .btn-mini {
   padding: 7px 11px !important;
   min-height: 0 !important;
@@ -3153,6 +3158,81 @@ body::before {
 .step-content {
   flex: 1;
   min-width: 0;
+}
+.step-content:has(.instruction-step-tag) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, .72fr);
+  gap: 14px 18px;
+  align-items: start;
+}
+.step-content:has(.instruction-step-tag) .step-title,
+.step-content:has(.instruction-step-tag) .step-text,
+.step-content:has(.instruction-step-tag) .instruction-link-list,
+.step-content:has(.instruction-step-tag) .instruction-image-grid,
+.step-content:has(.instruction-step-tag) .instruction-samples {
+  grid-column: 1;
+}
+.step-content:has(.instruction-step-tag) .instruction-step-tag {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+}
+.instruction-age-warning {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid rgba(239, 68, 68, .55);
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(127, 29, 29, .24), rgba(15, 23, 42, .62));
+  color: #ff4d5f;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 18px 38px rgba(127, 29, 29, .16);
+}
+.instruction-age-icon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  clip-path: polygon(50% 0, 100% 92%, 0 92%);
+  background: #fbbf24;
+  color: #111827;
+  font-size: 16px;
+  font-weight: 1000;
+  padding-top: 4px;
+}
+.instruction-age-warning strong {
+  font-size: 13px;
+  font-weight: 1000;
+  line-height: 1.55;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.instruction-step-tag {
+  margin-top: 0;
+  padding: 18px 20px;
+  border-left: 4px solid #3b82f6;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, .92), rgba(2, 6, 23, .76));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+.instruction-step-tag-kicker {
+  margin-bottom: 8px;
+  color: #60a5fa;
+  font-size: 11px;
+  font-weight: 1000;
+  line-height: 1.25;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.instruction-step-tag-text {
+  color: #fff;
+  font-size: 20px;
+  font-weight: 1000;
+  line-height: 1.25;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .instruction-link-btn {
   display: inline-flex;
@@ -3207,6 +3287,40 @@ body::before {
   .admin-instruction-grid {
     grid-template-columns: 1fr;
     flex-direction: column;
+  }
+  .admin-step-tag-fields {
+    grid-template-columns: 1fr;
+  }
+  .step-content:has(.instruction-step-tag) {
+    display: block;
+  }
+  .instruction-age-warning {
+    align-items: flex-start;
+    gap: 10px;
+    padding: 13px 14px;
+    border-radius: 16px;
+  }
+  .instruction-age-icon {
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
+    font-size: 13px;
+  }
+  .instruction-age-warning strong {
+    font-size: 11px;
+    letter-spacing: .06em;
+  }
+  .instruction-step-tag {
+    margin-top: 12px;
+    padding: 14px 15px;
+    border-radius: 15px;
+  }
+  .instruction-step-tag-kicker {
+    font-size: 10px;
+    letter-spacing: .14em;
+  }
+  .instruction-step-tag-text {
+    font-size: 16px;
   }
   .admin-instruction-title-row .btn-mini {
     width: 100%;

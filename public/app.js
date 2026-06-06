@@ -1671,7 +1671,7 @@ function updateAdminTaskIconPreview() {
 }
 
 function normalizeInstructionStep(step) {
-  if (typeof step === 'string') return { title: '', text: step, links: [], images: [], samples: [] };
+  if (typeof step === 'string') return { title: '', text: step, tagTitle: '', tagText: '', links: [], images: [], samples: [] };
   const links = Array.isArray(step?.links) ? step.links : [];
   const images = Array.isArray(step?.images) ? step.images : [];
   const samples = Array.isArray(step?.samples) ? step.samples : [];
@@ -1679,6 +1679,8 @@ function normalizeInstructionStep(step) {
   const normalized = {
     title: String(step?.title || step?.stepTitle || step?.heading || '').trim(),
     text: String(step?.text || '').trim(),
+    tagTitle: String(step?.tagTitle || step?.tagLabel || step?.badgeTitle || '').trim(),
+    tagText: String(step?.tagText || step?.tag || step?.badgeText || step?.importantText || '').trim(),
     linkUrl: String(step?.linkUrl || step?.url || '').trim(),
     linkLabel: String(step?.linkLabel || '').trim(),
     imageUrl: String(step?.imageUrl || step?.image || '').trim(),
@@ -1753,6 +1755,16 @@ function adminInstructionRowHtml(step = {}, index = 0) {
       <div class="form-group compact">
         <label>Chi ti&#7871;t b&#432;&#7899;c *</label>
         <textarea class="adminInstructionText" placeholder="V&#237; d&#7909;: M&#7903; link gi&#7899;i thi&#7879;u v&#224; &#273;&#259;ng k&#253; t&#224;i kho&#7843;n...">${escapeHtml(step.text || '')}</textarea>
+      </div>
+      <div class="admin-step-tag-fields">
+        <div class="form-group compact">
+          <label>Tag nh&#7887; b&#234;n c&#7841;nh</label>
+          <input class="adminInstructionTagTitle" value="${escapeHtml(step.tagTitle || '')}" placeholder="V&#237; d&#7909;: TH&#212;NG TIN QUAN TR&#7884;NG">
+        </div>
+        <div class="form-group compact">
+          <label>N&#7897;i dung tag</label>
+          <textarea class="adminInstructionTagText" placeholder="V&#237; d&#7909;: NH&#7852;P M&#195;: AT09 (B&#7854;T BU&#7896;C)">${escapeHtml(step.tagText || '')}</textarea>
+        </div>
       </div>
 
       <div class="admin-nested-section">
@@ -1865,6 +1877,8 @@ function collectAdminInstructions() {
   return Array.from(document.querySelectorAll('[data-instruction-row]')).map(row => {
     const title = row.querySelector('.adminInstructionTitle')?.value.trim() || '';
     const text = row.querySelector('.adminInstructionText')?.value.trim() || '';
+    const tagTitle = row.querySelector('.adminInstructionTagTitle')?.value.trim() || '';
+    const tagText = row.querySelector('.adminInstructionTagText')?.value.trim() || '';
     const links = Array.from(row.querySelectorAll('[data-link-row]')).map(linkRow => ({
       label: linkRow.querySelector('.adminInstructionLinkLabel')?.value.trim() || '',
       url: linkRow.querySelector('.adminInstructionLink')?.value.trim() || ''
@@ -1880,6 +1894,8 @@ function collectAdminInstructions() {
     return {
       title,
       text,
+      tagTitle,
+      tagText,
       linkUrl: links[0]?.url || '',
       linkLabel: links[0]?.label || '',
       imageUrl: images[0]?.url || '',
@@ -1888,7 +1904,7 @@ function collectAdminInstructions() {
       images,
       samples
     };
-  }).filter(step => step.title || step.text || step.links.length || step.images.length || step.samples.length);
+  }).filter(step => step.title || step.text || step.tagTitle || step.tagText || step.links.length || step.images.length || step.samples.length);
 }
 function isSafeExternalUrl(url) {
   if (!url) return false;
@@ -2230,6 +2246,11 @@ function openTaskModal(taskId) {
     return;
   }
   const instructions = Array.isArray(task.instructions) && task.instructions.length ? task.instructions : [{ text: task.desc || 'Đọc kỹ yêu cầu nhiệm vụ và nộp ảnh minh chứng rõ ràng.' }];
+  const ageWarningHtml = `
+    <div class="instruction-age-warning">
+      <span class="instruction-age-icon">!</span>
+      <strong>BẮT BUỘC TỪ 18 TUỔI! (NẾU CHƯA ĐỦ TUỔI, CÓ THỂ NHỜ NGƯỜI THÂN ĐĂNG KÝ HỘ, VẪN NHẬN 100% TIỀN THƯỞNG).</strong>
+    </div>`;
 
   // Fill instruction step
   document.getElementById('modalTitle').textContent       = task.name;
@@ -2252,6 +2273,9 @@ function openTaskModal(taskId) {
     const imageHtml = images.length
       ? `<div class="instruction-image-grid">${images.map((item, idx) => `<div class="instruction-image-wrap"><img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.alt || `Ảnh minh họa bước ${i+1}.${idx+1}`)}" loading="lazy"></div>`).join('')}</div>`
       : '';
+    const tagHtml = (s.tagTitle || s.tagText)
+      ? `<div class="instruction-step-tag">${s.tagTitle ? `<div class="instruction-step-tag-kicker">${escapeHtml(s.tagTitle)}</div>` : ''}${s.tagText ? `<div class="instruction-step-tag-text">${escapeHtml(s.tagText)}</div>` : ''}</div>`
+      : '';
     const sampleHtml = samples.length
       ? `<div class="instruction-samples">${samples.map((sample, idx) => `<div class="instruction-sample-card"><div class="instruction-sample-head"><strong>${escapeHtml(sample.title || `Mẫu nội dung ${idx + 1}`)}</strong><button type="button" class="instruction-copy-btn" onclick="copyInstructionSample(this); return false;">Copy</button></div><div class="instruction-sample-text" data-sample-text>${escapeHtml(sample.text || '')}</div></div>`).join('')}</div>`
       : '';
@@ -2261,13 +2285,14 @@ function openTaskModal(taskId) {
         <div class="step-content">
           ${s.title ? `<div class="step-title">${escapeHtml(s.title)}</div>` : ''}
           <div class="step-text">${escapeHtml(s.text || 'Làm theo hướng dẫn của bước này.')}</div>
+          ${tagHtml}
           ${linkHtml}
           ${imageHtml}
           ${sampleHtml}
         </div>
       </div>`;
   }).join('');
-  document.getElementById('instructionStepsList').innerHTML = stepsHtml;
+  document.getElementById('instructionStepsList').innerHTML = ageWarningHtml + stepsHtml;
   document.getElementById('instructionNote').textContent = task.note || 'Hãy chụp ảnh minh chứng rõ ràng theo từng bước trước khi nộp.';
 
   // Reset to step 1

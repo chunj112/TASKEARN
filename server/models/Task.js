@@ -12,6 +12,8 @@ const TaskSchema = new Schema({
   instructions: [{
     title: String,
     text: String,
+    tagTitle: String,
+    tagText: String,
     linkUrl: String,
     linkLabel: String,
     imageUrl: String,
