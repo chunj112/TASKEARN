@@ -160,6 +160,50 @@ function clearSessionState() {
   localStorage.removeItem('taskearn_last_user');
 }
 
+function buildSubmissionStatusMap(submissions) {
+  return new Map((submissions || []).map(sub => [String(sub._id || sub.taskId || ''), sub]));
+}
+
+function notifyUserSnapshotChanges(previousBalance, previousTasks) {
+  if (isAdminUser()) return;
+  const before = buildSubmissionStatusMap(previousTasks);
+  const newlyApproved = state.tasks.filter(sub => {
+    const old = before.get(String(sub._id || sub.taskId || ''));
+    return sub.status === 'approved' && old && old.status !== 'approved';
+  });
+  const newlyRejected = state.tasks.filter(sub => {
+    const old = before.get(String(sub._id || sub.taskId || ''));
+    return sub.status === 'rejected' && old && old.status !== 'rejected';
+  });
+  const balanceDelta = Math.max(0, Number(state.balance || 0) - Number(previousBalance || 0));
+
+  if (newlyApproved.length) {
+    const first = newlyApproved[0];
+    const task = getTaskById(first.taskId) || { name: first.taskId || 'Nhiệm vụ' };
+    const reward = Number(first.paidAmount || first.rewardAmount || 0);
+    const amountText = balanceDelta > 0 ? formatMoney(balanceDelta) : (reward > 0 ? formatMoney(reward) : 'tiền thưởng');
+    const extra = newlyApproved.length > 1 ? ` và ${newlyApproved.length - 1} nhiệm vụ khác` : '';
+    showToast('success', 'Nhiệm vụ đã được duyệt', `${task.name}${extra}. Đã cộng ${amountText} vào tài khoản.`, 7000);
+    return;
+  }
+
+  if (newlyRejected.length) {
+    const first = newlyRejected[0];
+    const task = getTaskById(first.taskId) || { name: first.taskId || 'Nhiệm vụ' };
+    const reason = String(first.rejectionReason || '').trim();
+    const extra = newlyRejected.length > 1 ? ` và ${newlyRejected.length - 1} nhiệm vụ khác` : '';
+    const message = reason
+      ? `${task.name}${extra}. Lý do: ${reason}`
+      : `${task.name}${extra}. Hãy kiểm tra lại yêu cầu và nộp lại nếu được phép.`;
+    showToast('warning', 'Nhiệm vụ bị từ chối', message, 8000);
+    return;
+  }
+
+  if (balanceDelta > 0) {
+    showToast('success', 'Số dư đã được cộng', `Tài khoản của bạn vừa tăng ${formatMoney(balanceDelta)}.`, 7000);
+  }
+}
+
 async function bootstrapConnectedSession() {
   if (!getAuthToken()) return false;
   await loadSystemConfig();
@@ -611,7 +655,10 @@ function startDataPolling() {
   pollingIntervalId = setInterval(async () => {
     if (!getAuthToken()) return; // Stop if logged out
     try {
+      const previousBalance = state.balance;
+      const previousTasks = state.tasks.map(task => Object.assign({}, task));
       await loadUserSnapshotFromApi();
+      notifyUserSnapshotChanges(previousBalance, previousTasks);
       // Update UI with new data silently
       updateStats();
       renderActivityLog();
