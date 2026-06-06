@@ -1323,6 +1323,25 @@ img { max-width: 100%; }
 .toast.info    .toast-icon { color: var(--primary-light); }
 .toast.warning { border-color: rgba(245,158,11,0.3); }
 .toast.warning .toast-icon { color: var(--gold); }
+@media (max-width: 640px) {
+  .toast-container {
+    top: calc(12px + env(safe-area-inset-top));
+    right: 12px;
+    left: 12px;
+    align-items: stretch;
+  }
+  .toast {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    padding: 12px 14px;
+  }
+  .toast-title,
+  .toast-msg {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
 
 /* ===================================================
    WITHDRAW MODAL
@@ -8335,5 +8354,41 @@ body.admin-mode .bottom-nav {
     right: 18px !important;
     bottom: 18px !important;
     height: 44px !important;
+  }
+}
+/* Show submitted proof images at their real aspect ratio in admin review cards. */
+.admin-proof-carousel {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: auto !important;
+  background: #050816 !important;
+}
+.admin-proof-image-link {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  text-decoration: none !important;
+}
+.admin-proof-carousel img,
+body.admin-mode .admin-proof-carousel img {
+  width: auto !important;
+  max-width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  display: block !important;
+  margin: 0 auto !important;
+  background: #050816 !important;
+}
+@media (max-width: 720px) {
+  .admin-proof-carousel,
+  .admin-proof-carousel img,
+  body.admin-mode .admin-proof-carousel img {
+    max-height: none !important;
   }
 }

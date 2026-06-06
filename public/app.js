@@ -647,27 +647,37 @@ function doLogout() {
 // ── App init ──────────────────────────────────────────
 // Polling interval ID (để có thể stop)
 let pollingIntervalId = null;
+let userSnapshotRefreshInFlight = false;
 
-// Start auto-refresh data (every 30 seconds)
+async function refreshUserSnapshotWithNotifications() {
+  if (!getAuthToken() || isAdminUser() || userSnapshotRefreshInFlight) return;
+  userSnapshotRefreshInFlight = true;
+  try {
+    const previousBalance = state.balance;
+    const previousTasks = state.tasks.map(task => Object.assign({}, task));
+    await loadUserSnapshotFromApi();
+    notifyUserSnapshotChanges(previousBalance, previousTasks);
+    updateStats();
+    renderActivityLog();
+    renderSidebar();
+    if (state.activeView === 'profile') renderProfile();
+  } finally {
+    userSnapshotRefreshInFlight = false;
+  }
+}
+
+// Start auto-refresh data.
 function startDataPolling() {
   if (pollingIntervalId) clearInterval(pollingIntervalId);
   
   pollingIntervalId = setInterval(async () => {
     if (!getAuthToken()) return; // Stop if logged out
     try {
-      const previousBalance = state.balance;
-      const previousTasks = state.tasks.map(task => Object.assign({}, task));
-      await loadUserSnapshotFromApi();
-      notifyUserSnapshotChanges(previousBalance, previousTasks);
-      // Update UI with new data silently
-      updateStats();
-      renderActivityLog();
-      renderSidebar(); // Refresh wallet display
-      if (state.activeView === 'profile') renderProfile();
+      await refreshUserSnapshotWithNotifications();
     } catch (err) {
       console.log('Polling refresh skipped:', err.message);
     }
-  }, 30000); // 30 seconds
+  }, 10000); // 10 seconds
 }
 
 
@@ -849,7 +859,9 @@ function renderAdminSubmissionCard(r) {
   const imageHtml = screenshots.length ? `
     <div class="admin-proof-carousel">
       <button class="carousel-arrow left" type="button" onclick="adminChangeSubmissionImage('${r._id}', -1)" ${screenshots.length <= 1 ? 'disabled' : ''}>‹</button>
-      <img id="adminProofImage-${r._id}" src="${escapeHtml(currentImage)}" alt="Ảnh minh chứng" />
+      <a id="adminProofImageLink-${r._id}" class="admin-proof-image-link" href="${escapeHtml(currentImage)}" target="_blank" rel="noopener noreferrer">
+        <img id="adminProofImage-${r._id}" src="${escapeHtml(currentImage)}" alt="Anh minh chung" />
+      </a>
       <button class="carousel-arrow right" type="button" onclick="adminChangeSubmissionImage('${r._id}', 1)" ${screenshots.length <= 1 ? 'disabled' : ''}>›</button>
       <div class="carousel-counter" id="adminProofCounter-${r._id}">${idx + 1}/${screenshots.length}</div>
     </div>` : '<div class="admin-no-proof">Chưa có ảnh minh chứng</div>';
@@ -882,8 +894,10 @@ function adminChangeSubmissionImage(id, delta) {
   const next = (adminSubmissionImageIndex[id] || 0) + delta;
   adminSubmissionImageIndex[id] = (next + images.length) % images.length;
   const img = document.getElementById(`adminProofImage-${id}`);
+  const link = document.getElementById(`adminProofImageLink-${id}`);
   const counter = document.getElementById(`adminProofCounter-${id}`);
   if (img) img.src = images[adminSubmissionImageIndex[id]];
+  if (link) link.href = images[adminSubmissionImageIndex[id]];
   if (counter) counter.textContent = `${adminSubmissionImageIndex[id] + 1}/${images.length}`;
 }
 
@@ -2656,6 +2670,16 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     showScreen('introScreen');
   })();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    refreshUserSnapshotWithNotifications().catch(err => console.log('Visibility refresh skipped:', err.message));
+  }
+});
+
+window.addEventListener('focus', () => {
+  refreshUserSnapshotWithNotifications().catch(err => console.log('Focus refresh skipped:', err.message));
 });
 
 // Save last user on login
