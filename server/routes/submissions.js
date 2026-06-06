@@ -37,10 +37,6 @@ function handleMulterError(err, req, res, next) {
   return res.status(400).json({ error: err.message || 'Dữ liệu upload không hợp lệ.' });
 }
 
-function taskLocksByCategory(task) {
-  return Boolean(task && task.isBasic && String(task.category || '').toLowerCase() !== 'bank');
-}
-
 function exposeSubmission(sub) {
   const obj = sub.toObject ? sub.toObject() : sub;
   if (Array.isArray(obj.screenshots)) {
@@ -71,27 +67,15 @@ router.post('/', auth, rateLimit({ windowMs: 60_000, max: 8, keyPrefix: 'submit'
       });
     }
 
-    if (taskLocksByCategory(task)) {
-      const duplicated = await Submission.findOne({
+    const limit = Number(task.maxSubmissionsPerUser || 1);
+    if (limit > 0) {
+      const existingCount = await Submission.countDocuments({
         username: req.user.username,
-        taskCategory: task.category,
-        isBasicTask: true,
+        taskId: task.id,
         status: { $in: ['pending', 'approved'] }
       });
-      if (duplicated) {
-        return res.status(409).json({ error: duplicated.status === 'pending' ? 'Bạn đã gửi nhiệm vụ cơ bản cùng nhóm và đang chờ duyệt.' : 'Bạn đã hoàn thành nhóm nhiệm vụ cơ bản này rồi.' });
-      }
-    } else {
-      const limit = Number(task.maxSubmissionsPerUser || 1);
-      if (limit > 0) {
-        const existingCount = await Submission.countDocuments({
-          username: req.user.username,
-          taskId: task.id,
-          status: { $in: ['pending', 'approved'] }
-        });
-        if (existingCount >= limit) {
-          return res.status(409).json({ error: 'Bạn đã đạt giới hạn gửi cho nhiệm vụ này.' });
-        }
+      if (existingCount >= limit) {
+        return res.status(409).json({ error: 'Ban da dat gioi han gui cho nhiem vu nay.' });
       }
     }
 

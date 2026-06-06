@@ -310,32 +310,17 @@ function getTaskCategory(task) {
 function getBasicCategoryLabel(category) {
   return (BASIC_TASK_CATEGORIES.find(c => c.value === category) || {}).label || category || 'Khác';
 }
-function shouldLockBasicTaskByCategory(task) {
-  return isBasicTask(task) && getTaskCategory(task) !== 'bank';
-}
 function getSubmissionForTask(task) {
   if (!task) return null;
-  if (shouldLockBasicTaskByCategory(task)) {
-    return state.tasks.find(s => s.isBasicTask !== false && s.taskCategory === getTaskCategory(task) && ['pending','approved'].includes(s.status))
-      || state.tasks.find(s => s.taskId === task.id);
-  }
   return state.tasks.find(s => s.taskId === task.id && ['pending','approved'].includes(s.status)) || state.tasks.find(s => s.taskId === task.id);
 }
 function getTaskAccessInfo(task) {
   const empty = { submission: null, status: null, canStart: true, lockedByCategory: false, label: isBasicTask(task) ? 'BẮT ĐẦU' : 'NHẬN NGAY', buttonClass: 'available', cardClass: 'available' };
   if (!task) return Object.assign({}, empty, { canStart: false, label: 'KHÔNG TỒN TẠI', buttonClass: 'locked', cardClass: 'locked' });
 
-  const categoryLock = shouldLockBasicTaskByCategory(task)
-    ? state.tasks.find(s => s.isBasicTask !== false && s.taskCategory === getTaskCategory(task) && ['pending','approved'].includes(s.status))
-    : null;
   const direct = state.tasks.find(s => s.taskId === task.id && ['pending','approved','rejected'].includes(s.status));
-  const submission = categoryLock || direct || null;
+  const submission = direct || null;
   const status = submission ? submission.status : null;
-  const lockedByCategory = Boolean(categoryLock && categoryLock.taskId !== task.id);
-
-  if (lockedByCategory) {
-    return { submission, status, canStart: false, lockedByCategory: true, label: categoryLock.status === 'approved' ? 'ĐÃ HOÀN THÀNH' : 'ĐANG CHỜ DUYỆT', buttonClass: categoryLock.status === 'approved' ? 'approved' : 'pending', cardClass: categoryLock.status === 'approved' ? 'approved' : 'pending' };
-  }
   if (status === 'approved') return { submission, status, canStart: false, lockedByCategory: false, label: 'ĐÃ HOÀN THÀNH', buttonClass: 'approved', cardClass: 'approved' };
   if (status === 'pending') return { submission, status, canStart: false, lockedByCategory: false, label: 'ĐANG CHỜ DUYỆT', buttonClass: 'pending', cardClass: 'pending' };
   if (status === 'rejected') return { submission, status, canStart: true, lockedByCategory: false, label: 'BỊ TỪ CHỐI · LÀM LẠI', buttonClass: 'rejected', cardClass: 'rejected' };
@@ -2012,7 +1997,6 @@ function adminOpenModal(opts) {
             <div class="form-group"><label>Tên đăng nhập</label><input id="adminUserUsername" value="${escapeHtml(user.username)}" ${opts.mode==='edit'?'readonly':''}></div>
             <div class="form-group"><label>Họ và tên</label><input id="adminUserName" value="${escapeHtml(user.name || '')}"></div>
             <div class="form-group"><label>Số điện thoại</label><input id="adminUserPhone" value="${escapeHtml(user.phone || '')}"></div>
-            <div class="form-group"><label>Mật khẩu hiện tại</label><input value="Không thể hiển thị vì mật khẩu đã được mã hóa" readonly><small style="color:var(--text-muted)">Hệ thống chỉ lưu hash bảo mật, không lưu mật khẩu gốc của user.</small></div>
             <div class="form-group"><label>Mật khẩu mới (bỏ trống nếu không đổi)</label><input id="adminUserPassword" type="text" value="" autocomplete="new-password" placeholder="Nhập mật khẩu mới nếu cần reset"></div>
             <div class="form-group"><label>Đã khóa?</label><select id="adminUserBanned"><option value="0">Không</option><option value="1">Có</option></select></div>
           `;
