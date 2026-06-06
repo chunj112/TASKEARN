@@ -1974,7 +1974,7 @@ function adminOpenModal(opts) {
   adminModalState = opts || {};
   if (opts.type === 'task') {
     title.textContent = opts.mode === 'edit' ? 'Sửa nhiệm vụ' : 'Thêm nhiệm vụ';
-    let task = { id: '', name: '', reward: 10000, desc: '', category: 'custom', isBasic: true, maxSubmissionsPerUser: 1 };
+    let task = { id: '', name: '', reward: 10000, desc: '', instructionWarning: '', category: 'custom', isBasic: true, maxSubmissionsPerUser: 1 };
     if (opts.mode === 'edit') {
       task = TASK_LIST.find(t => t.id === opts.id) || task;
     }
@@ -1988,6 +1988,7 @@ function adminOpenModal(opts) {
       <div class="admin-icon-preview-row"><div id="adminTaskIconPreview" class="admin-task-icon-preview">${getTaskVisualByCategory(task.category).icon}</div><div><strong>Icon tự động</strong><small id="adminTaskIconLabel">Icon tự động theo nhóm: ${getTaskVisualByCategory(task.category).label}</small></div></div>
       <div class="form-group"><label>Giới hạn lượt nộp/user</label><input id="adminTaskMaxSubmissions" type="number" min="0" value="${task.maxSubmissionsPerUser ?? 1}"><small style="color:var(--text-muted)">0 = không giới hạn. Nhóm ngân hàng cho phép làm nhiều nhiệm vụ khác nhau, nhưng không nộp trùng cùng task khi đang pending/approved.</small></div>
       <div class="form-group"><label>Mô tả</label><textarea id="adminTaskDesc">${escapeHtml(task.desc || '')}</textarea></div>
+      <div class="form-group"><label>C&#7843;nh b&#225;o ph&#237;a tr&#234;n c&#225;c b&#432;&#7899;c</label><textarea id="adminTaskInstructionWarning" placeholder="V&#237; d&#7909;: B&#7855;t bu&#7897;c t&#7915; 18 tu&#7893;i...">${escapeHtml(task.instructionWarning || task.warningText || task.ageWarning || '')}</textarea></div>
       <div class="form-group">
         <div class="admin-instruction-title-row">
           <div>
@@ -2050,6 +2051,7 @@ function adminSaveModal() {
     const isBasic = document.getElementById('adminTaskIsBasic').value === '1';
     const maxSubmissionsPerUser = parseInt(document.getElementById('adminTaskMaxSubmissions').value) || 0;
     const desc = document.getElementById('adminTaskDesc').value || '';
+    const instructionWarning = (document.getElementById('adminTaskInstructionWarning') && document.getElementById('adminTaskInstructionWarning').value) || '';
     if (!id || !name) return alert('ID và tên bắt buộc');
     const instructions = collectAdminInstructions();
     const note = (document.getElementById('adminTaskNote') && document.getElementById('adminTaskNote').value) || '';
@@ -2057,7 +2059,7 @@ function adminSaveModal() {
       apiRequest('/api/tasks', {
         method: 'POST',
         headers: {},
-        body: JSON.stringify({ id, name, icon, iconClass, category, reward, desc, instructions, note, isBasic, maxSubmissionsPerUser }),
+        body: JSON.stringify({ id, name, icon, iconClass, category, reward, desc, instructionWarning, instructions, note, isBasic, maxSubmissionsPerUser }),
       }).then(() => loadTasksFromApi().then(() => { renderTaskCards(); showAdminTab('tasks'); adminCloseModalDirect(); showToast('success','Lưu nhiệm vụ','Đã cập nhật danh sách nhiệm vụ'); }))
         .catch(error => alert(getFriendlyErrorMessage(error)));
       return;
@@ -2065,7 +2067,7 @@ function adminSaveModal() {
       apiRequest(`/api/tasks/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: {},
-        body: JSON.stringify({ id, name, icon, iconClass, category, reward, desc, instructions, note, isBasic, maxSubmissionsPerUser }),
+        body: JSON.stringify({ id, name, icon, iconClass, category, reward, desc, instructionWarning, instructions, note, isBasic, maxSubmissionsPerUser }),
       }).then(() => loadTasksFromApi().then(() => { renderTaskCards(); showAdminTab('tasks'); adminCloseModalDirect(); showToast('success','Lưu nhiệm vụ','Đã cập nhật danh sách nhiệm vụ'); }))
         .catch(error => alert(getFriendlyErrorMessage(error)));
       return;
@@ -2246,11 +2248,13 @@ function openTaskModal(taskId) {
     return;
   }
   const instructions = Array.isArray(task.instructions) && task.instructions.length ? task.instructions : [{ text: task.desc || 'Đọc kỹ yêu cầu nhiệm vụ và nộp ảnh minh chứng rõ ràng.' }];
-  const ageWarningHtml = `
-    <div class="instruction-age-warning">
-      <span class="instruction-age-icon">!</span>
-      <strong>BẮT BUỘC TỪ 18 TUỔI! (NẾU CHƯA ĐỦ TUỔI, CÓ THỂ NHỜ NGƯỜI THÂN ĐĂNG KÝ HỘ, VẪN NHẬN 100% TIỀN THƯỞNG).</strong>
-    </div>`;
+  const instructionWarning = String(task.instructionWarning || task.warningText || task.ageWarning || '').trim();
+  const ageWarningHtml = instructionWarning
+    ? `<div class="instruction-age-warning">
+        <span class="instruction-age-icon">!</span>
+        <strong>${escapeHtml(instructionWarning)}</strong>
+      </div>`
+    : '';
 
   // Fill instruction step
   document.getElementById('modalTitle').textContent       = task.name;

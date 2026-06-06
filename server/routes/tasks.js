@@ -75,6 +75,7 @@ function normalizeTaskPayload(input) {
   const visual = CATEGORY_VISUALS[data.category] || CATEGORY_VISUALS.custom;
   data.icon = visual.icon;
   data.iconClass = visual.iconClass;
+  data.instructionWarning = safeString(data.instructionWarning || data.warningText || data.ageWarning);
   data.instructions = normalizeInstructions(data.instructions);
   return data;
 }

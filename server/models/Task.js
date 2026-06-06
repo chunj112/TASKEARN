@@ -22,6 +22,7 @@ const TaskSchema = new Schema({
     images: [{ url: String, alt: String }],
     samples: [{ title: String, text: String }]
   }],
+  instructionWarning: String,
   note: String,
   isBasic: { type: Boolean, default: true, index: true },
   isActive: { type: Boolean, default: true, index: true },

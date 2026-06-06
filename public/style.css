@@ -3207,6 +3207,9 @@ body::before {
   line-height: 1.55;
   letter-spacing: .08em;
   text-transform: uppercase;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .instruction-step-tag {
   margin-top: 0;
