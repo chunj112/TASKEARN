@@ -1983,6 +1983,13 @@ body::before {
 .admin-date-title, .admin-section-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; }
 .admin-section-head h3, .admin-date-title { font-size:18px; font-weight:900; }
 .admin-section-head span, .admin-date-title span { color:#8fa2d2; font-size:12px; text-transform:uppercase; letter-spacing:1px; }
+.admin-submission-review-columns { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start; }
+.admin-review-column { min-width:0; padding:14px; border:1px solid rgba(148,163,184,.14); border-radius:18px; background: rgba(15,23,42,.42); }
+.admin-review-column.vip { border-color: rgba(245,158,11,.22); background: linear-gradient(180deg, rgba(245,158,11,.08), rgba(15,23,42,.42)); }
+.admin-review-column-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.admin-review-column-head h4 { margin:0; color:#e2e8f0; font-size:15px; font-weight:900; }
+.admin-review-column-head span { display:block; margin-top:4px; color:#8fa2d2; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.8px; }
+.admin-bulk-approve-btn { flex:0 0 auto; white-space:normal; max-width:150px; line-height:1.25; }
 .admin-submissions-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap:14px; }
 .admin-submission-card { background: linear-gradient(180deg, rgba(14,20,38,.98), rgba(7,12,25,.92)); border:1px solid rgba(255,255,255,.07); border-radius:18px; padding:16px; }
 .admin-submission-title { font-size:17px; font-weight:900; margin-bottom:6px; }
@@ -3286,6 +3293,16 @@ body::before {
   overflow-y: auto;
 }
 @media (max-width: 720px) {
+  .admin-submission-review-columns {
+    grid-template-columns: 1fr;
+  }
+  .admin-review-column-head {
+    flex-direction: column;
+  }
+  .admin-bulk-approve-btn {
+    width: 100%;
+    max-width: none;
+  }
   .admin-instruction-title-row,
   .admin-instruction-grid {
     grid-template-columns: 1fr;

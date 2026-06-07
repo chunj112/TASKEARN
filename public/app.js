@@ -817,6 +817,50 @@ function groupBySubmissionDate(rows) {
   }, {});
 }
 
+function getSubmissionDateKey(row) {
+  const d = new Date(row?.submittedAt || row?.createdAt || Date.now());
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function isSubmissionType(row, type) {
+  return type === 'basic' ? row?.isBasicTask !== false : row?.isBasicTask === false;
+}
+
+function renderAdminSubmissionReviewColumn(title, items, type, dateKey) {
+  const pendingInDate = items.filter(row => row.status === 'pending' && getSubmissionDateKey(row) === dateKey);
+  const empty = type === 'basic' ? 'Chưa có đơn cơ bản trong ngày này.' : 'Chưa có đơn VIP trong ngày này.';
+  return `
+    <section class="admin-review-column ${escapeHtml(type)}">
+      <div class="admin-review-column-head">
+        <div>
+          <h4>${escapeHtml(title)}</h4>
+          <span>${items.length} đơn · ${pendingInDate.length} chờ duyệt trong ngày</span>
+        </div>
+        <button class="btn-confirm btn-mini admin-bulk-approve-btn" type="button" onclick="adminApproveTodaySubmissions('${escapeHtml(type)}', '${escapeHtml(dateKey)}')" ${pendingInDate.length ? '' : 'disabled'}>
+          Duyệt tất cả ngày này
+        </button>
+      </div>
+      <div class="admin-submissions-grid">${items.length ? items.map(renderAdminSubmissionCard).join('') : `<div class="admin-empty">${empty}</div>`}</div>
+    </section>`;
+}
+
+function renderAdminSubmissionDateGroup(date, items) {
+  const dateKey = getSubmissionDateKey(items[0]);
+  const basicItems = items.filter(row => isSubmissionType(row, 'basic'));
+  const vipItems = items.filter(row => isSubmissionType(row, 'vip'));
+  return `
+    <section class="admin-date-group">
+      <div class="admin-date-title">${escapeHtml(date)} <span>${items.length} đơn</span></div>
+      <div class="admin-submission-review-columns">
+        ${renderAdminSubmissionReviewColumn('Duyệt nhiệm vụ cơ bản', basicItems, 'basic', dateKey)}
+        ${renderAdminSubmissionReviewColumn('Duyệt nhiệm vụ VIP', vipItems, 'vip', dateKey)}
+      </div>
+    </section>`;
+}
+
 function getAdminSubmissionSortWeight(row) {
   const status = String(row?.status || '').toLowerCase();
   if (status === 'pending') return 0;
@@ -992,12 +1036,7 @@ function showAdminTab(tab) {
             <div class="admin-kpi-card"><span>Đã duyệt</span><strong>${rows.filter(r => r.status === 'approved').length}</strong><small>Đơn hợp lệ</small></div>
             <div class="admin-kpi-card"><span>Từ chối</span><strong>${rows.filter(r => r.status === 'rejected').length}</strong><small>Cần theo dõi lý do</small></div>
           </div>
-          ${Object.entries(grouped).map(([date, items]) => `
-            <section class="admin-date-group">
-              <div class="admin-date-title">${escapeHtml(date)} <span>${items.length} đơn</span></div>
-              <div class="admin-submissions-grid">${items.map(renderAdminSubmissionCard).join('')}</div>
-            </section>
-          `).join('')}
+          ${Object.entries(grouped).map(([date, items]) => renderAdminSubmissionDateGroup(date, items)).join('')}
         `;
       })
       .catch(error => { cont.innerHTML = `<div style="color:var(--danger)">${escapeHtml(error.message)}</div>`; });
@@ -1103,6 +1142,31 @@ function adminApproveSubmission(submissionId) {
       refreshAdminSubmissionUi();
     })
     .catch(error => showToast('error', 'Lỗi', getFriendlyErrorMessage(error, 'Không thể duyệt đơn')));
+}
+
+async function adminApproveTodaySubmissions(type, dateKey) {
+  const label = type === 'basic' ? 'nhiệm vụ cơ bản' : 'nhiệm vụ VIP';
+  try {
+    const rows = await apiRequest('/api/submissions', { method: 'GET', headers: {} });
+    const targets = (rows || []).filter(row =>
+      row.status === 'pending' &&
+      getSubmissionDateKey(row) === dateKey &&
+      isSubmissionType(row, type)
+    );
+    if (!targets.length) {
+      showToast('info', 'Không có đơn', `Không có đơn ${label} đang chờ duyệt trong ngày này.`);
+      return;
+    }
+    const ok = confirm(`Duyệt ${targets.length} đơn ${label} đang chờ duyệt trong ngày ${dateKey}?`);
+    if (!ok) return;
+    for (const row of targets) {
+      await apiRequest(`/api/submissions/${encodeURIComponent(row._id)}/approve`, { method: 'POST', headers: {} });
+    }
+    showToast('success', 'Duyệt tất cả', `Đã duyệt ${targets.length} đơn ${label} trong ngày ${dateKey}.`);
+    refreshAdminSubmissionUi();
+  } catch (error) {
+    showToast('error', 'Lỗi', getFriendlyErrorMessage(error, 'Không thể duyệt tất cả đơn trong ngày này.'));
+  }
 }
 
 function adminRejectSubmission(submissionId, currentStatus = 'pending') {
