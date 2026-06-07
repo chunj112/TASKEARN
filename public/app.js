@@ -106,7 +106,7 @@ async function loadTasksFromApi() {
     const path = isAdminUser() ? '/api/tasks/admin/all' : '/api/tasks';
     const tasks = await apiRequest(path, { method: 'GET', headers: {} });
     if (Array.isArray(tasks)) {
-      TASK_LIST = isAdminUser() ? tasks.filter(Boolean) : tasks.filter(t => t && t.isActive !== false);
+      TASK_LIST = tasks.filter(Boolean);
       normalizeTaskFlags();
       return true;
     }
@@ -317,6 +317,7 @@ function getSubmissionForTask(task) {
 function getTaskAccessInfo(task) {
   const empty = { submission: null, status: null, canStart: true, lockedByCategory: false, label: isBasicTask(task) ? 'BẮT ĐẦU' : 'NHẬN NGAY', buttonClass: 'available', cardClass: 'available' };
   if (!task) return Object.assign({}, empty, { canStart: false, label: 'KHÔNG TỒN TẠI', buttonClass: 'locked', cardClass: 'locked' });
+  if (task.isActive === false) return { submission: null, status: 'paused', canStart: true, lockedByCategory: false, label: 'TẠM DỪNG', buttonClass: 'paused', cardClass: 'paused' };
 
   const direct = state.tasks.find(s => s.taskId === task.id && ['pending','approved','rejected'].includes(s.status));
   const submission = direct || null;
@@ -361,6 +362,7 @@ function getStatusLabel(status) {
     pending:   { label: 'Chờ duyệt',   cls: 'reviewing' },
     approved:  { label: 'Hoàn thành',   cls: 'done' },
     rejected:  { label: 'Từ chối',      cls: 'rejected' },
+    paused:    { label: 'Tạm dừng',     cls: 'rejected' },
   };
   return map[status] || { label: '❓ Không rõ', cls: 'pending' };
 }
@@ -1331,7 +1333,7 @@ function renderSidebarTaskShortcuts() {
     return '<div class="sidebar-task-empty">Chưa có nhiệm vụ</div>';
   }
   const list = sortTasksForUser(TASK_LIST
-    .filter(task => task && task.isActive !== false))
+    .filter(Boolean))
     .slice(0, 10);
   return list.map(task => {
     const visual = applyTaskVisual(task);
@@ -1354,6 +1356,10 @@ function openSidebarTask(taskId) {
     applySidebarState();
   }
   const task = getTaskById(taskId);
+  if (task && task.isActive === false) {
+    showPausedTaskPopup(task);
+    return;
+  }
   const access = getTaskAccessInfo(task);
   if (!access.canStart) {
     const message = access.lockedByCategory
@@ -1455,6 +1461,7 @@ function renderTaskSection(title, tasks, type) {
       ? (task.category === 'threads' ? 'TREND ✍️' : task.category === 'custom' ? 'HOT 🔥' : 'CƠ BẢN')
       : 'VIP 💎';
     const actionLabel = access.label;
+    const pausedOverlay = task.isActive === false ? '<div class="task-paused-overlay"><div class="task-paused-icon">🚧</div><div class="task-paused-pill">TẠM DỪNG</div><small>Nhấn để xem chi tiết</small></div>' : '';
     return `
       <article class="task-card user-task-card ${themeClass} ${!isBasicTask(task) ? 'vip-card' : 'basic-card'} task-state-${escapeHtml(access.cardClass)}">
         <div class="task-card-header"><div class="task-type-icon ${escapeHtml(task.iconClass || task.category || 'custom')}">${escapeHtml(task.icon || '📋')}</div></div>
@@ -1468,6 +1475,7 @@ function renderTaskSection(title, tasks, type) {
         <div class="task-card-footer">
           <button class="btn-start ${!isBasicTask(task) ? 'bank' : ''} task-btn-${escapeHtml(access.buttonClass)}" type="button" data-task-start="${escapeHtml(task.id)}" onclick="handleStartTaskClick(event)" ${!canStart ? 'disabled' : ''}>${actionLabel}</button>
         </div>
+        ${pausedOverlay}
       </article>
     `;
   }).join('');
@@ -1590,7 +1598,12 @@ function handleMobileTaskStart(event) {
   event.preventDefault();
   event.stopPropagation();
   const taskId = btn.dataset.mobileTaskStart;
+  const task = getTaskById(taskId);
   closeMobileTaskSheet();
+  if (task && task.isActive === false) {
+    setTimeout(() => showPausedTaskPopup(task), 120);
+    return;
+  }
   setTimeout(() => openTaskModal(taskId), 120);
 }
 
@@ -1667,6 +1680,31 @@ function refreshAdminSubmissionUi() {
   showAdminTab('submissions');
 }
 
+function closePausedTaskPopup() {
+  const overlay = document.getElementById('pausedTaskOverlay');
+  if (overlay) overlay.remove();
+  syncModalOpenState();
+}
+
+function showPausedTaskPopup(task) {
+  const old = document.getElementById('pausedTaskOverlay');
+  if (old) old.remove();
+  const overlay = document.createElement('div');
+  overlay.className = 'paused-task-overlay show';
+  overlay.id = 'pausedTaskOverlay';
+  overlay.innerHTML = `
+    <section class="paused-task-dialog" role="dialog" aria-modal="true" onclick="event.stopPropagation()">
+      <div class="paused-task-icon">🚧</div>
+      <h3>ĐANG TẠM DỪNG</h3>
+      <p>Công việc <strong>${escapeHtml(task?.name || 'này')}</strong> hiện đang <span>TẠM DỪNG</span>.</p>
+      <p>Vui lòng chọn công việc khác hoặc quay lại sau. Admin sẽ thông báo khi chiến dịch mở trở lại.</p>
+      <button type="button" class="btn-confirm" onclick="closePausedTaskPopup()">ĐÃ HIỂU</button>
+    </section>`;
+  overlay.addEventListener('click', closePausedTaskPopup);
+  document.body.appendChild(overlay);
+  document.body.classList.add('modal-open');
+}
+
 function handleStartTaskClick(event) {
   const startBtn = event.currentTarget || event.target.closest('[data-task-start]');
   if (!startBtn || startBtn.disabled) return;
@@ -1675,6 +1713,11 @@ function handleStartTaskClick(event) {
   const taskId = startBtn.dataset.taskStart;
   if (!taskId) {
     showToast('error', 'Không mở được nhiệm vụ', 'Nút bắt đầu thiếu mã nhiệm vụ. Hãy tải lại trang.');
+    return;
+  }
+  const task = getTaskById(taskId);
+  if (task && task.isActive === false) {
+    showPausedTaskPopup(task);
     return;
   }
   openTaskModal(taskId);
@@ -2284,6 +2327,10 @@ function openTaskModal(taskId) {
   const task = getTaskById(taskId);
   if (!task) {
     showToast('error', 'Không mở được nhiệm vụ', 'Không tìm thấy nhiệm vụ này. Hãy tải lại trang hoặc liên hệ admin.');
+    return;
+  }
+  if (task.isActive === false) {
+    showPausedTaskPopup(task);
     return;
   }
   const access = getTaskAccessInfo(task);

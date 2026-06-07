@@ -80,10 +80,10 @@ function normalizeTaskPayload(input) {
   return data;
 }
 
-// Public/user task list: only show active tasks so users cannot submit deleted or paused tasks.
+// Public/user task list includes paused tasks so users can see that a campaign is temporarily stopped.
 router.get('/', async (req,res)=>{
   try {
-    const tasks = await Task.find({ isActive: { $ne: false } }).sort({ sortOrder: 1, createdAt: 1 });
+    const tasks = await Task.find({}).sort({ isActive: -1, sortOrder: 1, createdAt: 1 });
     res.json(tasks);
   } catch (err) {
     console.error(err);

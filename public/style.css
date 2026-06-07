@@ -1162,6 +1162,99 @@ img { max-width: 100%; }
   overflow-wrap: anywhere;
   word-break: break-word;
 }
+
+/* Paused user task cards and popup */
+.user-task-card.task-state-paused {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(245, 158, 11, .45) !important;
+}
+.user-task-card.task-state-paused .task-content-main,
+.user-task-card.task-state-paused .task-card-header,
+.user-task-card.task-state-paused .task-card-footer {
+  filter: brightness(.45);
+}
+.task-paused-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(0, 0, 0, .56);
+  pointer-events: none;
+}
+.task-paused-icon { font-size: 26px; line-height: 1; }
+.task-paused-pill {
+  min-width: 118px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #991b1b, #ef4444);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 1000;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  box-shadow: 0 14px 28px rgba(153, 27, 27, .35);
+}
+.task-paused-overlay small {
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 800;
+}
+.user-task-card .btn-start.task-btn-paused,
+.user-task-card .btn-start.task-btn-paused:hover {
+  background: linear-gradient(135deg, #991b1b, #ef4444) !important;
+  color: #fff !important;
+  box-shadow: 0 12px 26px rgba(153, 27, 27, .3) !important;
+}
+.paused-task-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(3, 7, 18, .74);
+  backdrop-filter: blur(14px);
+}
+.paused-task-dialog {
+  width: min(460px, 100%);
+  padding: 36px 28px 30px;
+  border: 1px solid rgba(148, 163, 184, .16);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(30, 41, 59, .98), rgba(15, 23, 42, .98));
+  text-align: center;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, .45);
+}
+.paused-task-icon { font-size: 28px; margin-bottom: 10px; }
+.paused-task-dialog h3 {
+  margin: 0 0 22px;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 1000;
+  letter-spacing: .04em;
+}
+.paused-task-dialog p {
+  margin: 0 auto 16px;
+  max-width: 360px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.65;
+}
+.paused-task-dialog p span { color: #ff5a5f; font-weight: 1000; }
+.paused-task-dialog .btn-confirm {
+  margin-top: 12px;
+  min-width: 150px;
+  background: linear-gradient(135deg, #f59e0b, #fbbf24) !important;
+  color: #512d00 !important;
+}
 .step-text strong { color: var(--text-primary); }
 
 .instruction-note {
@@ -8556,4 +8649,97 @@ body.admin-mode .admin-proof-carousel img {
   body.admin-mode .admin-proof-carousel img {
     max-height: none !important;
   }
+}
+
+/* Final override: paused user task cards and popup */
+.task-card.user-task-card.task-state-paused {
+  position: relative !important;
+  overflow: hidden !important;
+  border-color: rgba(245, 158, 11, .55) !important;
+}
+.task-card.user-task-card.task-state-paused .task-content-main,
+.task-card.user-task-card.task-state-paused .task-card-header,
+.task-card.user-task-card.task-state-paused .task-card-footer {
+  filter: brightness(.42) !important;
+}
+.task-card.user-task-card .task-paused-overlay {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 20 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  padding: 24px !important;
+  text-align: center !important;
+  background: rgba(0, 0, 0, .58) !important;
+  pointer-events: none !important;
+}
+.task-card.user-task-card .task-paused-icon { font-size: 26px !important; line-height: 1 !important; }
+.task-card.user-task-card .task-paused-pill {
+  min-width: 118px !important;
+  padding: 10px 18px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, #991b1b, #ef4444) !important;
+  color: #fff !important;
+  font-size: 13px !important;
+  font-weight: 1000 !important;
+  letter-spacing: .14em !important;
+  text-transform: uppercase !important;
+  box-shadow: 0 14px 28px rgba(153, 27, 27, .35) !important;
+}
+.task-card.user-task-card .task-paused-overlay small {
+  color: #cbd5e1 !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+}
+.task-card.user-task-card .btn-start.task-btn-paused,
+.task-card.user-task-card .btn-start.task-btn-paused:hover {
+  background: linear-gradient(135deg, #991b1b, #ef4444) !important;
+  color: #fff !important;
+  box-shadow: 0 12px 26px rgba(153, 27, 27, .3) !important;
+}
+.paused-task-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2600 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 18px !important;
+  background: rgba(3, 7, 18, .74) !important;
+  backdrop-filter: blur(14px) !important;
+}
+.paused-task-dialog {
+  width: min(460px, 100%) !important;
+  padding: 36px 28px 30px !important;
+  border: 1px solid rgba(148, 163, 184, .16) !important;
+  border-radius: 24px !important;
+  background: linear-gradient(180deg, rgba(30, 41, 59, .98), rgba(15, 23, 42, .98)) !important;
+  text-align: center !important;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, .45) !important;
+}
+.paused-task-icon { font-size: 28px !important; margin-bottom: 10px !important; }
+.paused-task-dialog h3 {
+  margin: 0 0 22px !important;
+  color: #fff !important;
+  font-size: 22px !important;
+  font-weight: 1000 !important;
+  letter-spacing: .04em !important;
+}
+.paused-task-dialog p {
+  margin: 0 auto 16px !important;
+  max-width: 360px !important;
+  color: #fff !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  line-height: 1.65 !important;
+}
+.paused-task-dialog p span { color: #ff5a5f !important; font-weight: 1000 !important; }
+.paused-task-dialog .btn-confirm {
+  margin-top: 12px !important;
+  min-width: 150px !important;
+  background: linear-gradient(135deg, #f59e0b, #fbbf24) !important;
+  color: #512d00 !important;
 }

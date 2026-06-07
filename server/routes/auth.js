@@ -22,6 +22,28 @@ function publicUser(user) {
   return { username: user.username, name: user.name, role: user.role };
 }
 
+function deletedUsernameFor(user) {
+  return `${String(user.username || 'user')}__deleted__${String(user._id)}`;
+}
+
+async function releaseDeletedUserIdentity({ username, email, phone }) {
+  const clauses = [];
+  if (username) clauses.push({ username });
+  if (email) clauses.push({ email });
+  if (phone) clauses.push({ phone });
+  if (!clauses.length) return;
+  const deletedUsers = await User.find({ deleted: true, $or: clauses }).select('_id username');
+  for (const user of deletedUsers) {
+    await User.updateOne(
+      { _id: user._id, deleted: true },
+      {
+        $set: { username: deletedUsernameFor(user), banned: true },
+        $unset: { email: '', phone: '', resetToken: '', resetExpires: '' }
+      }
+    );
+  }
+}
+
 function normalizeVietnamPhone(phone) {
   const raw = String(phone || '').trim();
   let digits = raw.replace(/[^0-9]/g, '');
@@ -59,9 +81,10 @@ router.post('/register', rateLimit({ windowMs: 60_000, max: 6, keyPrefix: 'regis
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Email không hợp lệ.' });
     if (!isValidVietnamMobile(phone)) return res.status(400).json({ error: 'Số điện thoại không hợp lệ. Vui lòng nhập số di động Việt Nam có thật theo dạng 0xxxxxxxxx hoặc +84xxxxxxxxx.' });
 
-    if (await User.findOne({ username })) return res.status(400).json({ error: 'Tên đăng nhập này đã tồn tại.' });
-    if (email && await User.findOne({ email })) return res.status(400).json({ error: 'Email này đã được sử dụng.' });
-    if (await User.findOne({ phone })) return res.status(400).json({ error: 'Số điện thoại này đã được đăng ký cho một tài khoản khác.' });
+    await releaseDeletedUserIdentity({ username, email, phone });
+    if (await User.findOne({ username, deleted: { $ne: true } })) return res.status(400).json({ error: 'Tên đăng nhập này đã tồn tại.' });
+    if (email && await User.findOne({ email, deleted: { $ne: true } })) return res.status(400).json({ error: 'Email này đã được sử dụng.' });
+    if (await User.findOne({ phone, deleted: { $ne: true } })) return res.status(400).json({ error: 'Số điện thoại này đã được đăng ký cho một tài khoản khác.' });
 
     const hash = await bcrypt.hash(password, 10);
     const user = new User({

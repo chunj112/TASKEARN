@@ -19,6 +19,10 @@ function sanitizeUser(user) {
   return obj;
 }
 
+function deletedUsernameFor(user) {
+  return `${String(user.username || 'user')}__deleted__${String(user._id)}`;
+}
+
 router.get('/me', auth, async (req, res) => {
   try {
     const user = await User.findOne({ username: req.user.username, deleted: { $ne: true } });
@@ -247,6 +251,11 @@ router.delete('/:username', auth, adminOnly, async (req, res) => {
     user.deletedAt = new Date();
     user.deletedBy = req.user.username;
     user.banned = true;
+    user.username = deletedUsernameFor(user);
+    user.email = undefined;
+    user.phone = undefined;
+    user.resetToken = undefined;
+    user.resetExpires = undefined;
     await user.save();
     res.json({ ok: true, user: sanitizeUser(user), message: 'Đã khóa và ẩn tài khoản user. Dữ liệu giao dịch/đơn vẫn được giữ để đối soát.' });
   } catch (error) {
