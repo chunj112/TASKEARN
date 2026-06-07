@@ -8674,7 +8674,10 @@ body.admin-mode .admin-proof-carousel img {
   padding: 24px !important;
   text-align: center !important;
   background: rgba(0, 0, 0, .58) !important;
-  pointer-events: none !important;
+  pointer-events: auto !important;
+  border: 0 !important;
+  font-family: inherit !important;
+  cursor: pointer !important;
 }
 .task-card.user-task-card .task-paused-icon { font-size: 26px !important; line-height: 1 !important; }
 .task-card.user-task-card .task-paused-pill {
@@ -8742,4 +8745,45 @@ body.admin-mode .admin-proof-carousel img {
   min-width: 150px !important;
   background: linear-gradient(135deg, #f59e0b, #fbbf24) !important;
   color: #512d00 !important;
+}
+.mobile-work-card.task-state-paused {
+  position: relative !important;
+  overflow: hidden !important;
+  border-color: rgba(245, 158, 11, .55) !important;
+}
+.mobile-work-card.task-state-paused .mobile-work-badge,
+.mobile-work-card.task-state-paused .mobile-work-icon,
+.mobile-work-card.task-state-paused .mobile-work-name,
+.mobile-work-card.task-state-paused .mobile-work-category,
+.mobile-work-card.task-state-paused .mobile-work-reward,
+.mobile-work-card.task-state-paused .mobile-work-status,
+.mobile-work-card.task-state-paused .mobile-work-start {
+  filter: brightness(.42) !important;
+}
+.mobile-work-card .mobile-task-paused-overlay {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 20 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  padding: 18px !important;
+  text-align: center !important;
+  background: rgba(0, 0, 0, .58) !important;
+  pointer-events: none !important;
+}
+.mobile-work-card .mobile-task-paused-overlay .task-paused-icon {
+  font-size: 24px !important;
+}
+.mobile-work-card .mobile-task-paused-overlay .task-paused-pill {
+  min-width: 112px !important;
+  padding: 9px 15px !important;
+  font-size: 12px !important;
+}
+.mobile-work-card .mobile-work-start.task-btn-paused,
+.mobile-work-card.task-state-paused .mobile-work-start {
+  background: linear-gradient(135deg, #991b1b, #ef4444) !important;
+  color: #fff !important;
 }

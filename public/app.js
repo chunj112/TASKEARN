@@ -1461,7 +1461,7 @@ function renderTaskSection(title, tasks, type) {
       ? (task.category === 'threads' ? 'TREND ✍️' : task.category === 'custom' ? 'HOT 🔥' : 'CƠ BẢN')
       : 'VIP 💎';
     const actionLabel = access.label;
-    const pausedOverlay = task.isActive === false ? '<div class="task-paused-overlay"><div class="task-paused-icon">🚧</div><div class="task-paused-pill">TẠM DỪNG</div><small>Nhấn để xem chi tiết</small></div>' : '';
+    const pausedOverlay = task.isActive === false ? `<button type="button" class="task-paused-overlay" data-task-start="${escapeHtml(task.id)}" onclick="handleStartTaskClick(event)"><div class="task-paused-icon">🚧</div><div class="task-paused-pill">TẠM DỪNG</div><small>Bấm vào để xem chi tiết</small></button>` : '';
     return `
       <article class="task-card user-task-card ${themeClass} ${!isBasicTask(task) ? 'vip-card' : 'basic-card'} task-state-${escapeHtml(access.cardClass)}">
         <div class="task-card-header"><div class="task-type-icon ${escapeHtml(task.iconClass || task.category || 'custom')}">${escapeHtml(task.icon || '📋')}</div></div>
@@ -1580,6 +1580,7 @@ function renderMobileTaskSheetCard(task, tab) {
   const categoryLabel = getBasicCategoryLabel(task.category || 'custom');
   const badge = !isBasicTask(task) ? 'VIP' : (task.category === 'threads' ? 'TREND' : task.category === 'custom' ? 'HOT' : 'CƠ BẢN');
   const cardTone = tab === 'advanced' ? 'high' : 'low';
+  const pausedOverlay = task.isActive === false ? '<div class="mobile-task-paused-overlay"><div class="task-paused-icon">🚧</div><div class="task-paused-pill">TẠM DỪNG</div></div>' : '';
   return `
     <article class="mobile-work-card ${cardTone} task-theme-${escapeHtml(task.category || 'custom')} task-state-${escapeHtml(access.cardClass)}">
       <div class="mobile-work-badge">${escapeHtml(badge)}</div>
@@ -1589,6 +1590,7 @@ function renderMobileTaskSheetCard(task, tab) {
       <div class="mobile-work-reward">${formatXu(Number(task.reward || 0))} <span>xu</span></div>
       <div class="mobile-work-status">${st ? escapeHtml(st.label) : 'Đang mở đăng ký'}</div>
       <button type="button" class="mobile-work-start" data-mobile-task-start="${escapeHtml(task.id)}" onclick="handleMobileTaskStart(event)" ${!access.canStart ? 'disabled' : ''}>${escapeHtml(access.label || 'Bắt đầu')} <i class="fa-solid fa-bolt"></i></button>
+      ${pausedOverlay}
     </article>`;
 }
 
