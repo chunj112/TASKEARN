@@ -42,6 +42,7 @@ function applyTaskVisual(task) {
 // ── Task definitions ──────────────────────────────────
 // Task thật chỉ lấy từ backend/database. Không giữ task mẫu hard-code ở frontend để tránh user thấy nhiệm vụ đã bị xóa hoặc tạm dừng.
 let TASK_LIST = [];
+const TASK_AUDIENCE_COUNTS = new Map();
 
 // Do not load tasks from localStorage. Tasks must come from backend/database to avoid showing deleted or inactive tasks.
 try { localStorage.removeItem('taskearn_tasks'); } catch(e) {}
@@ -1443,8 +1444,11 @@ function updateStats() {
 
 // ── Task Cards ────────────────────────────────────────
 function getTaskAudienceCount(task) {
-  const seed = String(task.id || task.name || '').split('').reduce((a, ch) => a + ch.charCodeAt(0), 0);
-  return (150 + (seed % 2800)).toLocaleString('vi-VN');
+  const key = String(task?.id || task?.name || Math.random());
+  if (!TASK_AUDIENCE_COUNTS.has(key)) {
+    TASK_AUDIENCE_COUNTS.set(key, Math.floor(150 + Math.random() * 2800));
+  }
+  return TASK_AUDIENCE_COUNTS.get(key).toLocaleString('vi-VN');
 }
 function renderTaskSection(title, tasks, type) {
   if (!tasks.length) return '';
