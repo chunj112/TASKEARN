@@ -235,6 +235,10 @@ let state = {
   milestoneBonusesClaimed: [],
   activityExpanded: false,
   mobileTaskSheetTab: 'basic',
+  supportChatOpen: false,
+  supportConversation: null,
+  supportAdminList: [],
+  supportAdminActiveId: null,
 };
 
 // ── Utils ─────────────────────────────────────────────
@@ -590,6 +594,8 @@ function resetUiAfterLogout() {
     nav.classList.remove('admin-bottom-nav');
     nav.style.display = '';
   }
+  const chatWidget = document.getElementById('supportChatWidget');
+  if (chatWidget) chatWidget.remove();
   state.sidebarOpen = false;
   try { applySidebarState(); } catch (e) {}
 }
@@ -625,6 +631,10 @@ function doLogout() {
   state.totalWithdrawn = 0;
   state.weeklyEarning = 0;
   state.totalIncome = 0;
+  state.supportChatOpen = false;
+  state.supportConversation = null;
+  state.supportAdminList = [];
+  state.supportAdminActiveId = null;
   clearAuthInlineErrors();
   resetUiAfterLogout();
   syncModalOpenState();
@@ -649,6 +659,7 @@ async function refreshUserSnapshotWithNotifications() {
     renderActivityLog();
     renderSidebar();
     if (state.activeView === 'profile') renderProfile();
+    await refreshSupportChat(false);
   } finally {
     userSnapshotRefreshInFlight = false;
   }
@@ -662,6 +673,10 @@ function startDataPolling() {
     if (!getAuthToken()) return; // Stop if logged out
     try {
       await refreshUserSnapshotWithNotifications();
+      if (isAdminUser() && state.activeAdminTab === 'support') {
+        const replyDraft = String(document.getElementById('adminSupportReply')?.value || '').trim();
+        await adminLoadSupportConversations(!replyDraft);
+      }
     } catch (err) {
       console.log('Polling refresh skipped:', err.message);
     }
@@ -726,6 +741,8 @@ function initApp() {
   // Animate balance
   animateNumber('statBalance', state.balance, formatMoney);
   const topBarTitle = document.getElementById('topbarBalance'); if (topBarTitle) topBarTitle.textContent = formatMoney(state.balance);
+  ensureSupportChatWidget();
+  refreshSupportChat(false).catch(err => console.log('Support chat init skipped:', err.message));
   // Start auto-polling to get updates from admin approvals
   startDataPolling();
 }
@@ -757,6 +774,7 @@ function renderAdminPanel() {
           <button class="admin-tab-btn" data-tab="users" onclick="showAdminTab('users')">Người dùng</button>
           <button class="admin-tab-btn" data-tab="withdrawals" onclick="showAdminTab('withdrawals')">Yêu cầu rút</button>
           <button class="admin-tab-btn" data-tab="transactions" onclick="showAdminTab('transactions')">Lịch sử giao dịch</button>
+          <button class="admin-tab-btn" data-tab="support" onclick="showAdminTab('support')">Hỗ trợ</button>
         </div>
         <div id="adminTabContent" class="admin-tab-content"></div>
       </section>
@@ -943,7 +961,7 @@ function showAdminTab(tab) {
   document.querySelectorAll('.admin-tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
   document.querySelectorAll('.sidebar-nav .nav-item').forEach(n => n.classList.remove('active'));
   const navMap = {
-    overview: 'navAdminOverview', submissions: 'navAdminSubmissions', tasks: 'navAdminTasks', users: 'navAdminUsers', withdrawals: 'navAdminWithdrawals', transactions: 'navAdminTransactions'
+    overview: 'navAdminOverview', submissions: 'navAdminSubmissions', tasks: 'navAdminTasks', users: 'navAdminUsers', withdrawals: 'navAdminWithdrawals', transactions: 'navAdminTransactions', support: 'navAdminSupport'
   };
   const activeNav = document.getElementById(navMap[tab]); if (activeNav) activeNav.classList.add('active');
 
@@ -1076,6 +1094,13 @@ function showAdminTab(tab) {
           ${renderAdminTransactionsTable(rows)}
         `;
       })
+      .catch(error => cont.innerHTML = `<div class="admin-empty" style="color:var(--danger)">${escapeHtml(error.message)}</div>`);
+    return;
+  }
+
+  if (tab === 'support') {
+    cont.innerHTML = '<div class="admin-empty">Đang tải tin nhắn hỗ trợ...</div>';
+    adminLoadSupportConversations(true)
       .catch(error => cont.innerHTML = `<div class="admin-empty" style="color:var(--danger)">${escapeHtml(error.message)}</div>`);
     return;
   }
@@ -1394,6 +1419,7 @@ function renderSidebar() {
       ['users', 'navAdminUsers', 'fa-solid fa-users', 'Người Dùng'],
       ['withdrawals', 'navAdminWithdrawals', 'fa-solid fa-building-columns', 'Yêu Cầu Rút'],
       ['transactions', 'navAdminTransactions', 'fa-solid fa-receipt', 'Giao Dịch'],
+      ['support', 'navAdminSupport', 'fa-solid fa-headset', 'Hỗ Trợ'],
     ];
     nav.innerHTML = adminNav.map(([tab, id, icon, label]) => `
       <div class="nav-item ${activeTab === tab ? 'active' : ''}" id="${id}" onclick="${tab === 'submissions' ? 'adminOpenSubmissionsEntry()' : `showAdminTab('${tab}')`}">
@@ -2727,6 +2753,244 @@ function submitWithdraw() {
 }
 
 // ── FAQ ───────────────────────────────────────────────
+// Support chat
+function ensureSupportChatWidget() {
+  if (!state.currentUser || isAdminUser()) {
+    document.getElementById('supportChatWidget')?.remove();
+    return;
+  }
+  let widget = document.getElementById('supportChatWidget');
+  if (!widget) {
+    widget = document.createElement('div');
+    widget.id = 'supportChatWidget';
+    widget.className = 'support-chat-widget';
+    document.body.appendChild(widget);
+  }
+  renderSupportChatWidget();
+}
+
+function renderSupportChatWidget() {
+  const widget = document.getElementById('supportChatWidget');
+  if (!widget || !state.currentUser || isAdminUser()) return;
+  const conversation = state.supportConversation;
+  const messages = Array.isArray(conversation?.messages) ? conversation.messages : [];
+  const unread = Number(conversation?.userUnread || 0);
+  const displayName = state.currentUser.name || state.currentUser.username || 'bạn';
+  const messageHtml = messages.length
+    ? messages.map(renderSupportMessage).join('')
+    : `<div class="support-chat-empty">Xin chào ${escapeHtml(displayName)}, bạn có thắc mắc gì cần hỗ trợ không?</div>`;
+  widget.classList.toggle('open', !!state.supportChatOpen);
+  widget.innerHTML = `
+    <button class="support-chat-fab" type="button" onclick="toggleSupportChat()" aria-label="Mở hỗ trợ">
+      <i class="fa-solid fa-comments"></i>
+      ${unread ? `<span>${unread > 9 ? '9+' : unread}</span>` : ''}
+    </button>
+    <section class="support-chat-panel" aria-label="Hỗ trợ">
+      <div class="support-chat-head">
+        <div>
+          <strong>Hỗ trợ TASK EARN</strong>
+          <small>Xin chào ${escapeHtml(displayName)}</small>
+        </div>
+        <button type="button" onclick="toggleSupportChat(false)" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="support-chat-greeting">Bạn có thắc mắc gì về nhiệm vụ, rút tiền hoặc tài khoản không?</div>
+      <div class="support-chat-quick">
+        <button type="button" onclick="sendSupportQuickMessage('Tôi cần hỗ trợ về nhiệm vụ.')">Nhiệm vụ</button>
+        <button type="button" onclick="sendSupportQuickMessage('Tôi cần hỗ trợ về rút tiền.')">Rút tiền</button>
+        <button type="button" onclick="sendSupportQuickMessage('Tôi muốn kết nối với hệ thống hỗ trợ.')">Kết nối hệ thống</button>
+      </div>
+      <div class="support-chat-messages" id="supportChatMessages">${messageHtml}</div>
+      <div class="support-chat-compose">
+        <textarea id="supportChatInput" rows="2" placeholder="Nhập câu hỏi của bạn..."></textarea>
+        <button type="button" onclick="sendSupportMessage()" aria-label="Gửi"><i class="fa-solid fa-paper-plane"></i></button>
+      </div>
+    </section>
+  `;
+  setTimeout(scrollSupportChatToBottom, 0);
+}
+
+function renderSupportMessage(message) {
+  const sender = String(message?.sender || '');
+  const mine = sender === 'user';
+  const label = sender === 'admin' ? 'Hỗ trợ' : (sender === 'system' ? 'Hệ thống' : 'Bạn');
+  const time = message?.createdAt ? new Date(message.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+  return `
+    <div class="support-message ${mine ? 'mine' : 'other'} ${sender === 'system' ? 'system' : ''}">
+      <div class="support-message-bubble">${escapeHtml(message?.text || '')}</div>
+      <small>${escapeHtml(label)}${time ? ` · ${escapeHtml(time)}` : ''}</small>
+    </div>`;
+}
+
+function scrollSupportChatToBottom() {
+  const box = document.getElementById('supportChatMessages');
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
+function toggleSupportChat(force) {
+  state.supportChatOpen = typeof force === 'boolean' ? force : !state.supportChatOpen;
+  ensureSupportChatWidget();
+  if (state.supportChatOpen) {
+    refreshSupportChat(true).catch(error => showToast('error', 'Không tải được hỗ trợ', error.message));
+    setTimeout(() => document.getElementById('supportChatInput')?.focus(), 120);
+  }
+}
+
+async function refreshSupportChat(render = true) {
+  if (!getAuthToken() || !state.currentUser || isAdminUser()) return;
+  const previousUnread = Number(state.supportConversation?.userUnread || 0);
+  const conversation = await apiRequest(`/api/support-chat/mine?markRead=${state.supportChatOpen ? 'true' : 'false'}`, { method: 'GET', headers: {} });
+  state.supportConversation = conversation;
+  if (render) ensureSupportChatWidget();
+  const nextUnread = Number(conversation?.userUnread || 0);
+  if (!state.supportChatOpen && nextUnread > previousUnread) {
+    showToast('info', 'Có phản hồi hỗ trợ mới', 'Bấm nút chat ở góc phải để xem phản hồi.', 5000);
+  }
+}
+
+async function sendSupportMessage() {
+  const input = document.getElementById('supportChatInput');
+  const text = String(input?.value || '').trim();
+  if (!text) return;
+  if (input) input.value = '';
+  try {
+    const conversation = await apiRequest('/api/support-chat/mine/messages', {
+      method: 'POST',
+      body: JSON.stringify({ text })
+    });
+    state.supportConversation = conversation;
+    state.supportChatOpen = true;
+    ensureSupportChatWidget();
+  } catch (error) {
+    showToast('error', 'Không gửi được tin nhắn', error.message);
+    if (input) input.value = text;
+  }
+}
+
+function sendSupportQuickMessage(text) {
+  const input = document.getElementById('supportChatInput');
+  if (input) input.value = text;
+  sendSupportMessage();
+}
+
+function renderAdminSupportCard(row) {
+  const active = String(row._id) === String(state.supportAdminActiveId);
+  const unread = Number(row.adminUnread || 0);
+  const last = row.lastMessageAt ? new Date(row.lastMessageAt).toLocaleString('vi-VN') : '';
+  return `
+    <button class="admin-support-card ${active ? 'active' : ''}" type="button" onclick="adminOpenSupportConversation('${escapeHtml(row._id)}')">
+      <div>
+        <strong>${escapeHtml(row.name || row.username)}</strong>
+        <small>@${escapeHtml(row.username)} · ${escapeHtml(last)}</small>
+      </div>
+      ${unread ? `<span>${unread}</span>` : ''}
+      <p>${escapeHtml(row.lastMessage || 'Chưa có tin nhắn')}</p>
+    </button>`;
+}
+
+function renderAdminSupportConversation(conversation) {
+  if (!conversation) {
+    return '<div class="admin-support-empty">Chọn một cuộc trò chuyện để phản hồi user.</div>';
+  }
+  const messages = Array.isArray(conversation.messages) ? conversation.messages : [];
+  return `
+    <div class="admin-support-conversation-head">
+      <div>
+        <h3>${escapeHtml(conversation.name || conversation.username)}</h3>
+        <p>@${escapeHtml(conversation.username)} · ${conversation.status === 'closed' ? 'Đã đóng' : 'Đang mở'}</p>
+      </div>
+      <button class="btn-secondary btn-mini" type="button" onclick="adminCloseSupportConversation('${escapeHtml(conversation._id)}')">Đóng hỗ trợ</button>
+    </div>
+    <div class="admin-support-messages" id="adminSupportMessages">
+      ${messages.map(renderSupportMessage).join('') || '<div class="admin-support-empty">Chưa có tin nhắn.</div>'}
+    </div>
+    <div class="admin-support-compose">
+      <textarea id="adminSupportReply" rows="3" placeholder="Nhập phản hồi cho user..."></textarea>
+      <button class="btn-confirm" type="button" onclick="adminSendSupportReply('${escapeHtml(conversation._id)}')">Gửi phản hồi</button>
+    </div>`;
+}
+
+async function adminLoadSupportConversations(render = true) {
+  if (!isAdminUser()) return;
+  const rows = await apiRequest('/api/support-chat', { method: 'GET', headers: {} });
+  state.supportAdminList = Array.isArray(rows) ? rows : [];
+  if (!state.supportAdminActiveId && state.supportAdminList.length) {
+    state.supportAdminActiveId = state.supportAdminList[0]._id;
+  }
+  if (render) renderAdminSupportTab();
+}
+
+function renderAdminSupportTab(activeConversation) {
+  const cont = document.getElementById('adminTabContent');
+  if (!cont) return;
+  const rows = state.supportAdminList || [];
+  const active = activeConversation || rows.find(row => String(row._id) === String(state.supportAdminActiveId));
+  cont.innerHTML = `
+    <div class="admin-toolbar">
+      <div>
+        <h3>Hỗ trợ người dùng</h3>
+        <p style="color:var(--text-muted);font-size:13px">Tin nhắn được lưu trong database. Bản này cập nhật bằng polling, chưa dùng realtime.</p>
+      </div>
+      <button class="btn-secondary" type="button" onclick="adminLoadSupportConversations(true)">Làm mới</button>
+    </div>
+    <div class="admin-support-layout">
+      <aside class="admin-support-list">
+        ${rows.length ? rows.map(renderAdminSupportCard).join('') : '<div class="admin-empty">Chưa có user cần hỗ trợ.</div>'}
+      </aside>
+      <section class="admin-support-detail">
+        ${renderAdminSupportConversation(active)}
+      </section>
+    </div>`;
+  setTimeout(() => {
+    const box = document.getElementById('adminSupportMessages');
+    if (box) box.scrollTop = box.scrollHeight;
+  }, 0);
+}
+
+async function adminOpenSupportConversation(id) {
+  state.supportAdminActiveId = id;
+  renderAdminSupportTab();
+  try {
+    const conversation = await apiRequest(`/api/support-chat/${encodeURIComponent(id)}`, { method: 'GET', headers: {} });
+    const idx = state.supportAdminList.findIndex(row => String(row._id) === String(id));
+    if (idx >= 0) state.supportAdminList[idx] = conversation;
+    renderAdminSupportTab(conversation);
+  } catch (error) {
+    showToast('error', 'Không mở được hỗ trợ', error.message);
+  }
+}
+
+async function adminSendSupportReply(id) {
+  const input = document.getElementById('adminSupportReply');
+  const text = String(input?.value || '').trim();
+  if (!text) return;
+  if (input) input.value = '';
+  try {
+    const conversation = await apiRequest(`/api/support-chat/${encodeURIComponent(id)}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ text })
+    });
+    const idx = state.supportAdminList.findIndex(row => String(row._id) === String(id));
+    if (idx >= 0) state.supportAdminList[idx] = conversation;
+    renderAdminSupportTab(conversation);
+    showToast('success', 'Đã gửi phản hồi', 'User sẽ thấy tin nhắn trong khung chat.');
+  } catch (error) {
+    showToast('error', 'Không gửi được phản hồi', error.message);
+    if (input) input.value = text;
+  }
+}
+
+async function adminCloseSupportConversation(id) {
+  try {
+    const conversation = await apiRequest(`/api/support-chat/${encodeURIComponent(id)}/close`, { method: 'PATCH', headers: {} });
+    const idx = state.supportAdminList.findIndex(row => String(row._id) === String(id));
+    if (idx >= 0) state.supportAdminList[idx] = conversation;
+    renderAdminSupportTab(conversation);
+    showToast('success', 'Đã đóng hỗ trợ', 'Cuộc trò chuyện đã được đánh dấu là đã xử lý.');
+  } catch (error) {
+    showToast('error', 'Không đóng được hỗ trợ', error.message);
+  }
+}
+
 function toggleFaq(el) {
   const wasOpen = el.classList.contains('open');
   document.querySelectorAll('.faq-item.open').forEach(f => f.classList.remove('open'));

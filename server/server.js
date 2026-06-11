@@ -12,6 +12,7 @@ const subRoutes = require('./routes/submissions');
 const userRoutes = require('./routes/users');
 const withdrawalRoutes = require('./routes/withdrawals');
 const transactionRoutes = require('./routes/transactions');
+const supportChatRoutes = require('./routes/supportChat');
 const User = require('./models/User');
 const { getJwtSecret } = require('./utils/jwtSecret');
 
@@ -187,6 +188,7 @@ mongoose.connect(MONGO_URI)
     app.use('/api/users', userRoutes);
     app.use('/api/withdrawals', withdrawalRoutes);
     app.use('/api/transactions', transactionRoutes);
+    app.use('/api/support-chat', supportChatRoutes);
 
     const publicDir = path.join(__dirname, '..', 'public');
     app.use(express.static(publicDir, {
