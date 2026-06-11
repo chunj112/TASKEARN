@@ -2673,11 +2673,8 @@ function submitWithdraw() {
   const taskOk = approved >= MIN_TASKS;
   const balanceOk = state.balance >= MIN_WITHDRAW;
 
-  if (!taskOk || !balanceOk) {
-    const messages = [];
-    if (!taskOk) messages.push(`cần hoàn thành đủ <strong>${MIN_TASKS}</strong> nhiệm vụ được duyệt`);
-    if (!balanceOk) messages.push(`số dư khả dụng tối thiểu phải đạt <strong>${formatMoney(MIN_WITHDRAW)}</strong>`);
-    errEl.innerHTML = `❌ Chưa đủ điều kiện rút tiền: ${messages.join(' và ')}. Hiện tại bạn có <strong>${approved}/${MIN_TASKS}</strong> nhiệm vụ được duyệt và số dư khả dụng <strong>${formatMoney(state.balance)}</strong>.`;
+  if (!balanceOk) {
+    errEl.innerHTML = `❌ Số dư của bạn chưa đủ điều kiện rút tiền. Cần tối thiểu <strong>${formatMoney(MIN_WITHDRAW)}</strong>, hiện tại bạn có <strong>${formatMoney(state.balance)}</strong>.`;
     errEl.style.display = 'block';
     return;
   }
@@ -2694,6 +2691,11 @@ function submitWithdraw() {
     return;
   }
 
+  if (!taskOk) {
+    errEl.innerHTML = `❌ Số dư đã đạt điều kiện rút tiền. Bạn cần hoàn thành đủ <strong>${MIN_TASKS}</strong> nhiệm vụ được duyệt. Hiện tại bạn có <strong>${approved}/${MIN_TASKS}</strong> nhiệm vụ.`;
+    errEl.style.display = 'block';
+    return;
+  }
   const btn = document.getElementById('btnWithdraw');
   btn.innerHTML = '<span class="spinner"></span> Đang xử lý...';
   btn.disabled = true;

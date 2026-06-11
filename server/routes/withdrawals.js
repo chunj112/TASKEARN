@@ -32,9 +32,9 @@ router.post('/', auth, rateLimit({ windowMs: 60_000, max: 5, keyPrefix: 'withdra
       if (!user) { const error = new Error('Không tìm thấy user.'); error.status = 404; throw error; }
       if (Number(user.balance || 0) < 0) { const error = new Error('Tài khoản đang bị thu hồi tiền, chưa thể tạo yêu cầu rút mới.'); error.status = 400; throw error; }
 
+      if ((user.balance || 0) < parsedAmount) { const error = new Error('Số dư không đủ.'); error.status = 400; throw error; }
       const approvedTasks = await Submission.countDocuments({ username: user.username, status: 'approved' }).session(session);
       if (approvedTasks < MIN_APPROVED_TASKS) { const error = new Error(`Cần tối thiểu ${MIN_APPROVED_TASKS} nhiệm vụ đã duyệt để rút tiền.`); error.status = 400; throw error; }
-      if ((user.balance || 0) < parsedAmount) { const error = new Error('Số dư không đủ.'); error.status = 400; throw error; }
 
       const pendingWithdrawal = await Withdrawal.findOne({ username: user.username, status: 'pending' }).session(session);
       if (pendingWithdrawal) { const error = new Error('Bạn đang có một yêu cầu rút tiền chờ duyệt.'); error.status = 409; throw error; }
