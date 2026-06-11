@@ -2801,8 +2801,11 @@ function renderSupportChatWidget() {
       </div>
       <div class="support-chat-messages" id="supportChatMessages">${messageHtml}</div>
       <div class="support-chat-compose">
+        <input id="supportChatImage" type="file" accept="image/png,image/jpeg,image/webp" onchange="updateSupportChatImageLabel()" hidden>
+        <button class="support-attach-btn" type="button" onclick="document.getElementById('supportChatImage')?.click()" aria-label="Chọn ảnh"><i class="fa-solid fa-image"></i></button>
         <textarea id="supportChatInput" rows="2" placeholder="Nhập câu hỏi của bạn..."></textarea>
         <button type="button" onclick="sendSupportMessage()" aria-label="Gửi"><i class="fa-solid fa-paper-plane"></i></button>
+        <small id="supportChatImageLabel" class="support-chat-image-label"></small>
       </div>
     </section>
   `;
@@ -2814,9 +2817,14 @@ function renderSupportMessage(message) {
   const mine = sender === 'user';
   const label = sender === 'admin' ? 'Hỗ trợ' : (sender === 'system' ? 'Hệ thống' : 'Bạn');
   const time = message?.createdAt ? new Date(message.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+  const text = String(message?.text || '').trim();
+  const imageUrl = String(message?.imageUrl || '').trim();
+  const imageHtml = imageUrl
+    ? `<a class="support-message-image-link" href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener noreferrer"><img class="support-message-image" src="${escapeHtml(imageUrl)}" alt="Ảnh chat"></a>`
+    : '';
   return `
     <div class="support-message ${mine ? 'mine' : 'other'} ${sender === 'system' ? 'system' : ''}">
-      <div class="support-message-bubble">${escapeHtml(message?.text || '')}</div>
+      <div class="support-message-bubble">${text ? `<div>${escapeHtml(text)}</div>` : ''}${imageHtml}</div>
       <small>${escapeHtml(label)}${time ? ` · ${escapeHtml(time)}` : ''}</small>
     </div>`;
 }
@@ -2824,6 +2832,48 @@ function renderSupportMessage(message) {
 function scrollSupportChatToBottom() {
   const box = document.getElementById('supportChatMessages');
   if (box) box.scrollTop = box.scrollHeight;
+}
+
+function getSupportImageValidationError(file) {
+  if (!file) return '';
+  if (!/^image\/(png|jpe?g|webp)$/i.test(file.type || '')) {
+    return 'Chỉ hỗ trợ ảnh PNG, JPG/JPEG hoặc WEBP.';
+  }
+  if (file.size > MAX_UPLOAD_IMAGE_BYTES) {
+    const maxUploadImageMb = Math.max(1, Math.round(MAX_UPLOAD_IMAGE_BYTES / 1024 / 1024));
+    return `Mỗi ảnh phải nhỏ hơn ${maxUploadImageMb}MB.`;
+  }
+  return '';
+}
+
+function updateSupportChatImageLabel() {
+  const input = document.getElementById('supportChatImage');
+  const label = document.getElementById('supportChatImageLabel');
+  const file = input?.files?.[0];
+  if (!label) return;
+  if (!file) {
+    label.textContent = '';
+    label.classList.remove('error');
+    return;
+  }
+  const error = getSupportImageValidationError(file);
+  label.textContent = error || `Đã chọn ảnh: ${file.name}`;
+  label.classList.toggle('error', !!error);
+}
+
+function updateAdminSupportImageLabel() {
+  const input = document.getElementById('adminSupportImage');
+  const label = document.getElementById('adminSupportImageLabel');
+  const file = input?.files?.[0];
+  if (!label) return;
+  if (!file) {
+    label.textContent = '';
+    label.classList.remove('error');
+    return;
+  }
+  const error = getSupportImageValidationError(file);
+  label.textContent = error || `Đã chọn ảnh: ${file.name}`;
+  label.classList.toggle('error', !!error);
 }
 
 function toggleSupportChat(force) {
@@ -2849,13 +2899,25 @@ async function refreshSupportChat(render = true) {
 
 async function sendSupportMessage() {
   const input = document.getElementById('supportChatInput');
+  const imageInput = document.getElementById('supportChatImage');
+  const imageFile = imageInput?.files?.[0] || null;
   const text = String(input?.value || '').trim();
-  if (!text) return;
+  if (!text && !imageFile) return;
+  const imageError = getSupportImageValidationError(imageFile);
+  if (imageError) {
+    showToast('error', 'Ảnh không hợp lệ', imageError);
+    return;
+  }
   if (input) input.value = '';
+  if (imageInput) imageInput.value = '';
+  updateSupportChatImageLabel();
+  const formData = new FormData();
+  formData.append('text', text);
+  if (imageFile) formData.append('image', imageFile);
   try {
     const conversation = await apiRequest('/api/support-chat/mine/messages', {
       method: 'POST',
-      body: JSON.stringify({ text })
+      body: formData
     });
     state.supportConversation = conversation;
     state.supportChatOpen = true;
@@ -2904,8 +2966,11 @@ function renderAdminSupportConversation(conversation) {
       ${messages.map(renderSupportMessage).join('') || '<div class="admin-support-empty">Chưa có tin nhắn.</div>'}
     </div>
     <div class="admin-support-compose">
+      <input id="adminSupportImage" type="file" accept="image/png,image/jpeg,image/webp" onchange="updateAdminSupportImageLabel()" hidden>
+      <button class="btn-secondary admin-support-attach" type="button" onclick="document.getElementById('adminSupportImage')?.click()"><i class="fa-solid fa-image"></i> Ảnh</button>
       <textarea id="adminSupportReply" rows="3" placeholder="Nhập phản hồi cho user..."></textarea>
       <button class="btn-confirm" type="button" onclick="adminSendSupportReply('${escapeHtml(conversation._id)}')">Gửi phản hồi</button>
+      <small id="adminSupportImageLabel" class="support-chat-image-label"></small>
     </div>`;
 }
 
@@ -2961,13 +3026,25 @@ async function adminOpenSupportConversation(id) {
 
 async function adminSendSupportReply(id) {
   const input = document.getElementById('adminSupportReply');
+  const imageInput = document.getElementById('adminSupportImage');
+  const imageFile = imageInput?.files?.[0] || null;
   const text = String(input?.value || '').trim();
-  if (!text) return;
+  if (!text && !imageFile) return;
+  const imageError = getSupportImageValidationError(imageFile);
+  if (imageError) {
+    showToast('error', 'Ảnh không hợp lệ', imageError);
+    return;
+  }
   if (input) input.value = '';
+  if (imageInput) imageInput.value = '';
+  updateAdminSupportImageLabel();
+  const formData = new FormData();
+  formData.append('text', text);
+  if (imageFile) formData.append('image', imageFile);
   try {
     const conversation = await apiRequest(`/api/support-chat/${encodeURIComponent(id)}/messages`, {
       method: 'POST',
-      body: JSON.stringify({ text })
+      body: formData
     });
     const idx = state.supportAdminList.findIndex(row => String(row._id) === String(id));
     if (idx >= 0) state.supportAdminList[idx] = conversation;

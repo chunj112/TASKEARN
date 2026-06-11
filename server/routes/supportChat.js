@@ -2,8 +2,35 @@ const express = require('express');
 const router = express.Router();
 const SupportConversation = require('../models/SupportConversation');
 const { auth, adminOnly } = require('../middleware/auth');
+const multer = require('multer');
+const { normalizeSubmissionFiles, normalizeSubmissionImages, MAX_IMAGE_BYTES } = require('../utils/mediaStorage');
 
 const MAX_MESSAGES_PER_CONVERSATION = 200;
+
+const uploadChatImage = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: MAX_IMAGE_BYTES,
+    files: 1
+  },
+  fileFilter(req, file, callback) {
+    if (!/^image\/(png|jpe?g|webp)$/i.test(file.mimetype || '')) {
+      return callback(new Error('Chỉ hỗ trợ ảnh PNG, JPG/JPEG hoặc WEBP.'));
+    }
+    return callback(null, true);
+  }
+});
+
+function handleMulterError(err, req, res, next) {
+  if (!err) return next();
+  if (err instanceof multer.MulterError) {
+    const message = err.code === 'LIMIT_FILE_SIZE'
+      ? `Mỗi ảnh phải nhỏ hơn ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)}MB.`
+      : 'Dữ liệu upload không hợp lệ.';
+    return res.status(400).json({ error: message });
+  }
+  return res.status(400).json({ error: err.message || 'Dữ liệu upload không hợp lệ.' });
+}
 
 function expose(doc) {
   const obj = doc?.toObject ? doc.toObject() : doc;
@@ -13,6 +40,34 @@ function expose(doc) {
 
 function cleanText(value) {
   return String(value || '').replace(/\r\n/g, '\n').trim().slice(0, 2000);
+}
+
+async function normalizeChatImage(req) {
+  if (req.file) {
+    const images = await normalizeSubmissionFiles([req.file]);
+    return images[0] || null;
+  }
+  const bodyImage = req.body?.image || req.body?.imageData;
+  if (bodyImage) {
+    const images = await normalizeSubmissionImages([bodyImage]);
+    return images[0] || null;
+  }
+  return null;
+}
+
+function buildMessage(sender, text, image, readByUser, readByAdmin) {
+  const message = { sender, text, readByUser, readByAdmin };
+  if (image) {
+    message.imageUrl = image.url;
+    message.imagePublicId = image.publicId || null;
+    message.imageMimeType = image.mimeType;
+    message.imageSizeBytes = image.sizeBytes;
+  }
+  return message;
+}
+
+function isImageUploadError(error) {
+  return /ảnh|image|PNG|JPG|JPEG|WEBP|Cloudinary|upload|nhỏ hơn|hỗ trợ/i.test(error?.message || '');
 }
 
 async function getOrCreateConversation(user) {
@@ -41,7 +96,7 @@ function pushMessage(conversation, message) {
   if (conversation.messages.length > MAX_MESSAGES_PER_CONVERSATION) {
     conversation.messages = conversation.messages.slice(-MAX_MESSAGES_PER_CONVERSATION);
   }
-  conversation.lastMessage = message.text;
+  conversation.lastMessage = message.text || (message.imageUrl ? 'Đã gửi ảnh' : '');
   conversation.lastMessageAt = new Date();
   conversation.status = 'open';
   conversation.closedAt = undefined;
@@ -66,24 +121,20 @@ router.get('/mine', auth, async (req, res) => {
   }
 });
 
-router.post('/mine/messages', auth, async (req, res) => {
+router.post('/mine/messages', auth, uploadChatImage.single('image'), handleMulterError, async (req, res) => {
   try {
     const text = cleanText(req.body.text);
-    if (!text) return res.status(400).json({ error: 'Vui lòng nhập nội dung cần hỗ trợ.' });
+    const image = await normalizeChatImage(req);
+    if (!text && !image) return res.status(400).json({ error: 'Vui lòng nhập nội dung hoặc chọn ảnh cần hỗ trợ.' });
 
     const conversation = await getOrCreateConversation(req.user);
-    pushMessage(conversation, {
-      sender: 'user',
-      text,
-      readByUser: true,
-      readByAdmin: false
-    });
+    pushMessage(conversation, buildMessage('user', text, image, true, false));
     conversation.adminUnread = Number(conversation.adminUnread || 0) + 1;
     await conversation.save();
     res.status(201).json(expose(conversation));
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: 'Không gửi được tin nhắn hỗ trợ.' });
+    res.status(isImageUploadError(error) ? 400 : 500).json({ error: isImageUploadError(error) ? error.message : 'Không gửi được tin nhắn hỗ trợ.' });
   }
 });
 
@@ -115,26 +166,22 @@ router.get('/:id', auth, adminOnly, async (req, res) => {
   }
 });
 
-router.post('/:id/messages', auth, adminOnly, async (req, res) => {
+router.post('/:id/messages', auth, adminOnly, uploadChatImage.single('image'), handleMulterError, async (req, res) => {
   try {
     const text = cleanText(req.body.text);
-    if (!text) return res.status(400).json({ error: 'Vui lòng nhập nội dung phản hồi.' });
+    const image = await normalizeChatImage(req);
+    if (!text && !image) return res.status(400).json({ error: 'Vui lòng nhập nội dung hoặc chọn ảnh phản hồi.' });
 
     const conversation = await SupportConversation.findById(req.params.id);
     if (!conversation) return res.status(404).json({ error: 'Không tìm thấy cuộc trò chuyện.' });
-    pushMessage(conversation, {
-      sender: 'admin',
-      text,
-      readByUser: false,
-      readByAdmin: true
-    });
+    pushMessage(conversation, buildMessage('admin', text, image, false, true));
     conversation.userUnread = Number(conversation.userUnread || 0) + 1;
     conversation.adminUnread = 0;
     await conversation.save();
     res.status(201).json(expose(conversation));
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: 'Không gửi được phản hồi.' });
+    res.status(isImageUploadError(error) ? 400 : 500).json({ error: isImageUploadError(error) ? error.message : 'Không gửi được phản hồi.' });
   }
 });
 

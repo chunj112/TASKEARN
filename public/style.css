@@ -8962,7 +8962,7 @@ body.admin-mode .admin-proof-carousel img {
 }
 .support-chat-compose {
   display: grid;
-  grid-template-columns: 1fr 44px;
+  grid-template-columns: 40px 1fr 44px;
   gap: 8px;
   padding: 12px;
   border-top: 1px solid rgba(255,255,255,.08);
@@ -8983,6 +8983,37 @@ body.admin-mode .admin-proof-carousel img {
 .support-chat-compose button {
   background: linear-gradient(135deg, #2563eb, #7c3aed);
   font-size: 16px;
+}
+.support-chat-compose .support-attach-btn {
+  background: rgba(255,255,255,.08);
+  border: 1px solid rgba(96,165,250,.18);
+}
+.support-chat-image-label {
+  grid-column: 1 / -1;
+  color: #93c5fd;
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.support-chat-image-label.error {
+  color: #fca5a5;
+}
+.support-message-image-link {
+  display: block;
+  margin-top: 8px;
+}
+.support-message-bubble > .support-message-image-link:first-child {
+  margin-top: 0;
+}
+.support-message-image {
+  display: block;
+  width: auto;
+  max-width: min(230px, 100%);
+  max-height: 260px;
+  object-fit: contain;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(0,0,0,.2);
 }
 .admin-support-layout {
   display: grid;
@@ -9076,11 +9107,14 @@ body.admin-mode .admin-proof-carousel img {
 }
 .admin-support-compose {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto 1fr auto;
   gap: 10px;
   align-items: end;
   border-top: 1px solid rgba(255,255,255,.08);
   padding-top: 12px;
+}
+.admin-support-attach {
+  min-height: 42px;
 }
 @media (max-width: 900px) {
   .admin-support-layout {
@@ -9122,5 +9156,13 @@ body.admin-mode .admin-proof-carousel img {
   }
   .support-chat-compose {
     padding: 10px;
+    grid-template-columns: 38px 1fr 42px;
+  }
+  .support-message-image {
+    max-width: min(210px, 100%);
+    max-height: 220px;
+  }
+  .admin-support-compose {
+    grid-template-columns: 1fr;
   }
 }

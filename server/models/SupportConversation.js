@@ -3,7 +3,11 @@ const Schema = mongoose.Schema;
 
 const SupportMessageSchema = new Schema({
   sender: { type: String, enum: ['user', 'admin', 'system'], required: true },
-  text: { type: String, required: true, trim: true, maxlength: 2000 },
+  text: { type: String, default: '', trim: true, maxlength: 2000 },
+  imageUrl: String,
+  imagePublicId: String,
+  imageMimeType: String,
+  imageSizeBytes: Number,
   readByUser: { type: Boolean, default: false },
   readByAdmin: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now }
