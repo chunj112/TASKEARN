@@ -9166,3 +9166,58 @@ body.admin-mode .admin-proof-carousel img {
     grid-template-columns: 1fr;
   }
 }
+
+/* Admin review: make submission cards horizontally scrollable */
+.admin-review-column .admin-submissions-grid {
+  display: flex !important;
+  grid-template-columns: none !important;
+  gap: 14px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding: 4px 4px 14px !important;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-review-column .admin-submissions-grid .admin-submission-card {
+  flex: 0 0 clamp(300px, 38vw, 430px) !important;
+  max-width: 430px !important;
+  scroll-snap-align: start;
+}
+
+.admin-review-column .admin-submissions-grid .admin-empty {
+  flex: 1 0 100%;
+}
+
+.admin-review-column-head::after {
+  content: 'Kéo ngang để xem thêm';
+  flex: 0 0 auto;
+  align-self: center;
+  color: #93a4d3;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .3px;
+  opacity: .72;
+}
+
+@media (max-width: 900px) {
+  .admin-review-column .admin-submissions-grid .admin-submission-card {
+    flex-basis: min(82vw, 390px) !important;
+    max-width: min(82vw, 390px) !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .admin-review-column .admin-submissions-grid {
+    margin-left: -4px !important;
+    margin-right: -4px !important;
+    padding-bottom: 12px !important;
+  }
+  .admin-review-column .admin-submissions-grid .admin-submission-card {
+    flex-basis: min(86vw, 340px) !important;
+    max-width: min(86vw, 340px) !important;
+  }
+  .admin-review-column-head::after {
+    display: none;
+  }
+}
