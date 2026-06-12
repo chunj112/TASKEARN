@@ -2812,9 +2812,9 @@ function renderSupportChatWidget() {
   setTimeout(scrollSupportChatToBottom, 0);
 }
 
-function renderSupportMessage(message) {
+function renderSupportMessage(message, viewer = 'user') {
   const sender = String(message?.sender || '');
-  const mine = sender === 'user';
+  const mine = viewer === 'admin' ? sender === 'admin' : sender === 'user';
   const label = sender === 'admin' ? 'Hỗ trợ' : (sender === 'system' ? 'Hệ thống' : 'Bạn');
   const time = message?.createdAt ? new Date(message.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
   const text = String(message?.text || '').trim();
@@ -2963,7 +2963,7 @@ function renderAdminSupportConversation(conversation) {
       <button class="btn-secondary btn-mini" type="button" onclick="adminCloseSupportConversation('${escapeHtml(conversation._id)}')">Đóng hỗ trợ</button>
     </div>
     <div class="admin-support-messages" id="adminSupportMessages">
-      ${messages.map(renderSupportMessage).join('') || '<div class="admin-support-empty">Chưa có tin nhắn.</div>'}
+      ${messages.map(message => renderSupportMessage(message, 'admin')).join('') || '<div class="admin-support-empty">Chưa có tin nhắn.</div>'}
     </div>
     <div class="admin-support-compose">
       <input id="adminSupportImage" type="file" accept="image/png,image/jpeg,image/webp" onchange="updateAdminSupportImageLabel()" hidden>
